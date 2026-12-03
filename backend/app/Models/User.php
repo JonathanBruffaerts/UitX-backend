@@ -45,6 +45,18 @@ class User extends Authenticatable
         return $this->hasMany(UserEvent::class);
     }
 
+    // Ids van geaccepteerde vrienden.
+    public function friendIds()
+    {
+        return Friendship::query()
+            ->where('status', 'accepted')
+            ->where(fn ($query) => $query->where('requester_id', $this->id)->orWhere('addressee_id', $this->id))
+            ->get()
+            ->map(fn ($friendship) => $friendship->requester_id === $this->id ? $friendship->addressee_id : $friendship->requester_id)
+            ->unique()
+            ->values();
+    }
+
     public function getAuthPassword()
     {
         return $this->password_hash;
