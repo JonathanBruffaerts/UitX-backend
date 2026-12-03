@@ -7,6 +7,7 @@ use App\Services\UitdatabankService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class EventController extends Controller
@@ -22,19 +23,26 @@ class EventController extends Controller
         ]);
 
         // Met een client id halen we elk uur nieuwe events op. Zonder client id blijft alleen de cache.
+        // Mislukt het ophalen, dan pas na 10 minuten opnieuw proberen (limiet publiq: 60.000 requests per dag).
         $isStale = ! EventCache::where('cached_at', '>', now()->subHour())->exists();
+        $mayTry = $isStale && $this->uitdatabank->hasClientId() && Cache::add('uitdatabank_refresh', true, now()->addMinutes(10));
 
-        if ($this->uitdatabank->hasClientId() && $isStale && ! $this->uitdatabank->refresh() && ! EventCache::exists()) {
+        if ($mayTry && ! $this->uitdatabank->refresh() && ! EventCache::exists()) {
             return response()->json(['message' => 'UiTdatabank is momenteel niet beschikbaar.'], 502);
         }
 
         $user = auth('sanctum')->user();
 
         $events = EventCache::query()
-            ->when($request->filled('city'), fn ($query) => $query->where('city', $request->string('city')->toString()))
-            ->when($request->filled('search'), fn ($query) => $query->where('title', 'like', '%'.$request->string('search')->toString().'%'))
+            // like: hoofdletters maken niet uit ("gent" vindt "Gent").
+            ->when($request->filled('city'), fn ($query) => $query->where('city', 'like', $request->string('city')->toString()))
+            ->when($request->filled('search'), function ($query) use ($request) {
+                $search = '%'.$request->string('search')->toString().'%';
+                $query->where(fn ($query) => $query->where('title', 'like', $search)->orWhere('city', 'like', $search));
+            })
             ->orderBy('start_date')
-            ->get();
+            ->get()
+            ->reject(fn ($event) => $event->isOver());
 
         if ($request->filled('category')) {
             $categories = explode(',', $request->string('category')->toString());
@@ -80,6 +88,8 @@ class EventController extends Controller
         $ids = DB::table('jury_events')->pluck('event_id');
 
         $events = EventCache::whereIn('event_id', $ids)->orderBy('start_date')->get()
+            ->reject(fn ($event) => $event->isOver())
+            ->values()
             ->map(fn ($event) => $event->withExtras($user));
 
         return response()->json($events);
