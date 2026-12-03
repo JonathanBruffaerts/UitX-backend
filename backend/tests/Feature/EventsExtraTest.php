@@ -32,11 +32,11 @@ test('filters by when', function () {
     $this->getJson('/api/events?when=today')->assertOk()->assertJsonCount(2, 'data');
     $this->getJson('/api/events?when=tomorrow')->assertOk()->assertJsonCount(2, 'data');
     expect($this->getJson('/api/events?when=weekend')->json('data'))->not->toBeEmpty();
-    $this->getJson('/api/events?when=all')->assertJsonPath('total', 21);
+    $this->getJson('/api/events?when=all')->assertJsonPath('total', 23);
 });
 
 test('events are paginated', function () {
-    $this->getJson('/api/events?page=2')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('current_page', 2);
+    $this->getJson('/api/events?page=2')->assertOk()->assertJsonCount(3, 'data')->assertJsonPath('current_page', 2);
 });
 
 test('friends going and my status show up with a token', function () {

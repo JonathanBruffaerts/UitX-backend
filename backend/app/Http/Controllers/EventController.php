@@ -15,10 +15,16 @@ class EventController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        // Met een key halen we elk uur nieuwe events op. Zonder key blijft alleen de cache.
+        // Zoals publiq: coordinates="lat,lng" en distance="10km" (of "10"). distance altijd samen met coordinates.
+        $request->validate([
+            'coordinates' => ['nullable', 'required_with:distance', 'regex:/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/'],
+            'distance' => ['nullable', 'regex:/^\d+(\.\d+)?(km)?$/'],
+        ]);
+
+        // Met een client id halen we elk uur nieuwe events op. Zonder client id blijft alleen de cache.
         $isStale = ! EventCache::where('cached_at', '>', now()->subHour())->exists();
 
-        if ($this->uitdatabank->hasKey() && $isStale && ! $this->uitdatabank->refresh() && ! EventCache::exists()) {
+        if ($this->uitdatabank->hasClientId() && $isStale && ! $this->uitdatabank->refresh() && ! EventCache::exists()) {
             return response()->json(['message' => 'UiTdatabank is momenteel niet beschikbaar.'], 502);
         }
 
@@ -45,6 +51,14 @@ class EventController extends Controller
 
         if ($request->filled('price_max')) {
             $events = $events->filter(fn ($event) => $event->minPrice() !== null && $event->minPrice() <= (float) $request->query('price_max'));
+        }
+
+        if ($request->filled('coordinates') && $request->filled('distance')) {
+            [$latitude, $longitude] = array_map('floatval', explode(',', $request->string('coordinates')->toString()));
+            $distance = (float) rtrim($request->string('distance')->toString(), 'km');
+
+            $events = $events->filter(fn ($event) => $event->latitude !== null
+                && $this->distanceInKm($latitude, $longitude, (float) $event->latitude, (float) $event->longitude) <= $distance);
         }
 
         $page = max(1, (int) $request->query('page', 1));
@@ -84,13 +98,20 @@ class EventController extends Controller
         };
     }
 
+    // Haversine: afstand in km tussen twee punten.
+    private function distanceInKm(float $fromLatitude, float $fromLongitude, float $toLatitude, float $toLongitude): float
+    {
+        $latitudeDelta = deg2rad($toLatitude - $fromLatitude);
+        $longitudeDelta = deg2rad($toLongitude - $fromLongitude);
+        $a = sin($latitudeDelta / 2) ** 2 + cos(deg2rad($fromLatitude)) * cos(deg2rad($toLatitude)) * sin($longitudeDelta / 2) ** 2;
+
+        return 6371 * 2 * asin(sqrt($a));
+    }
+
+    // Alleen uit de cache. Alle events komen uit de lijst van de Search API.
     public function show(string $eventId): JsonResponse
     {
         $event = EventCache::find($eventId);
-
-        if (! $event && $this->uitdatabank->hasKey()) {
-            $event = $this->uitdatabank->find($eventId);
-        }
 
         if (! $event) {
             return response()->json(['message' => 'Event niet gevonden.'], 404);

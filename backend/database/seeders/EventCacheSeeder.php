@@ -26,7 +26,7 @@ class EventCacheSeeder extends Seeder
         $saturday = now()->next(Carbon::SATURDAY);
         $sunday = now()->next(Carbon::SUNDAY);
 
-        // titel, categorie, locatie, straat, postcode, stad, lat, lng, start, uren, prijzen, leeftijd, organisator, unsplash-foto, beschrijving
+        // titel, categorie, locatie, straat, postcode, stad, lat, lng, start, uren, prijzen, leeftijd, organisator, unsplash-foto, beschrijving, ticketlink (standaard true)
         $events = [
             ['Brussels Bass Night', 'nightlife', 'Fuse', 'Blaesstraat 208', '1000', 'Brussel', 50.8383, 4.3468, $today->copy()->addHours(4), 6, [16], '18-', 'Fuse Brussels', 'photo-1514525253161-7a46d19cd819', 'Een nacht vol drum and bass en UK garage met lokale Brusselse DJs.'],
             ['Open Mic Comedy', 'theater', 'Beursschouwburg', 'Auguste Ortsstraat 20-28', '1000', 'Brussel', 50.8486, 4.3478, $today->copy()->addHours(5), 3, [5], '16-', 'Beursschouwburg', 'photo-1585699324551-f6c309eedeca', 'Zes opkomende comedians testen nieuw materiaal.'],
@@ -49,16 +49,20 @@ class EventCacheSeeder extends Seeder
             ['Brussels Summer Beats', 'festival', 'Tour and Taxis', 'Havenlaan 86C', '1000', 'Brussel', 50.8630, 4.3447, now()->addDays(40)->setTime(14, 0), 9, [8, 40], '14-', 'Beats Brussels', 'photo-1459749411175-04bf5292ceea', 'Een dag lang dj-sets en live bands op twee podia.'],
             ['Schilderen met Jongeren', 'workshop', 'Jeugdhuis Elzenhof', 'Elsensesteenweg 22', '1050', 'Elsene', 50.8334, 4.3685, now()->addDays(50)->setTime(15, 0), 3, [5], '12-', 'Elzenhof', 'photo-1513364776144-60967b0f800f', 'Schilderen met acryl, materiaal inbegrepen.'],
             ['Modern Dans Avond', 'theater', 'Les Halles', 'Koninklijke Sint-Mariastraat 22A', '1030', 'Schaarbeek', 50.8559, 4.3606, now()->addDays(55)->setTime(20, 0), 2, [10, 28], '14-', 'Les Halles', 'photo-1518834107812-67b0b7c58434', 'Hedendaagse dans door een jong collectief.'],
+            // Zoals de mail van publiq: foto, prijs en ticketlink zijn niet verplicht.
+            ['Poezie op het Plein', 'concert', 'Muntplein', 'Muntplein', '1000', 'Brussel', 50.8497, 4.3533, now()->addDays(60)->setTime(19, 0), 2, [], '-', 'Brusselse Dichters', 'photo-1415201364774-f6f0bb35f28f', 'Dichters en muzikanten op het plein. Geen prijs ingevuld.'],
+            ['Graffiti Workshop', 'workshop', 'Recyclart', 'Ursulinenstraat 25', '1000', 'Brussel', 50.8417, 4.3449, now()->addDays(65)->setTime(14, 0), 3, [10], '14-', 'Recyclart', 'photo-1513364776144-60967b0f800f', 'Leer spuiten met een lokale artiest. Geen ticketlink.', false],
+            ['Event Zonder Foto', 'film', 'Cinema Nova', 'Arenbergstraat 3', '1000', 'Brussel', 50.8468, 4.3561, now()->addDays(70)->setTime(20, 0), 2, [6], '-', 'Cinema Nova', null, 'Dit event heeft geen foto en mag nooit zichtbaar zijn.'],
         ];
 
         foreach ($events as $index => $row) {
-            [$title, $category, $venue, $street, $postalCode, $city, $latitude, $longitude, $start, $hours, $prices, $age, $organizer, $photo, $description] = $row;
+            [$title, $category, $venue, $street, $postalCode, $city, $latitude, $longitude, $start, $hours, $prices, $age, $organizer, $photo, $description, $hasTicket] = $row + [15 => true];
 
             $eventId = sprintf('9f1b4c20-8a11-4d3e-9c01-%012d', $index + 1);
             $end = $start->copy()->addHours($hours);
             [$termId, $termLabel] = self::CATEGORIES[$category];
 
-            EventCache::updateOrCreate(['event_id' => $eventId], [
+            EventCache::withoutGlobalScopes()->updateOrCreate(['event_id' => $eventId], [
                 'title' => $title,
                 'location_name' => $venue,
                 'address' => "{$street}, {$postalCode} {$city}",
@@ -66,13 +70,13 @@ class EventCacheSeeder extends Seeder
                 'start_date' => $start,
                 'latitude' => $latitude,
                 'longitude' => $longitude,
-                'payload' => [
+                'payload' => array_filter([
                     '@id' => "https://io-test.uitdatabank.be/event/{$eventId}",
                     'name' => ['nl' => $title],
                     'description' => ['nl' => $description],
                     'startDate' => $start->toIso8601String(),
                     'endDate' => $end->toIso8601String(),
-                    'image' => "https://images.unsplash.com/{$photo}?w=1080",
+                    'image' => $photo ? "https://images.unsplash.com/{$photo}?w=1080" : null,
                     'terms' => [['id' => $termId, 'label' => $termLabel, 'domain' => 'eventtype']],
                     'typicalAgeRange' => $age,
                     'organizer' => ['name' => ['nl' => $organizer]],
@@ -86,17 +90,17 @@ class EventCacheSeeder extends Seeder
                         ]],
                         'geo' => ['latitude' => $latitude, 'longitude' => $longitude],
                     ],
-                    'priceInfo' => array_map(fn ($price, $i) => [
+                    'priceInfo' => $prices ? array_map(fn ($price, $i) => [
                         'category' => $i === 0 ? 'base' : 'tariff',
                         'name' => ['nl' => $i === 0 ? 'Basistarief' : 'Tarief '.($i + 1)],
                         'price' => (float) $price,
                         'priceCurrency' => 'EUR',
-                    ], $prices, array_keys($prices)),
-                    'bookingInfo' => [
+                    ], $prices, array_keys($prices)) : null,
+                    'bookingInfo' => $hasTicket ? [
                         'url' => 'https://www.visit.brussels/nl',
-                        'urlLabel' => ['nl' => $prices[0] === 0 ? 'Meer info' : 'Koop tickets'],
-                    ],
-                ],
+                        'urlLabel' => ['nl' => ($prices[0] ?? null) === 0 ? 'Meer info' : 'Koop tickets'],
+                    ] : null,
+                ]),
                 'cached_at' => now(),
             ]);
         }
