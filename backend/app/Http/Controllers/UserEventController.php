@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\UserEvent;
 use App\Models\Friendship;
+use App\Models\UserEvent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -53,9 +53,17 @@ class UserEventController extends Controller
 
     public function checkIn(Request $request, string $eventId): JsonResponse
     {
-        $entry = $this->updateState($request, $eventId, 'checked_in', true);
+        $entry = UserEvent::query()->firstOrNew([
+            'user_id' => $request->user()->getKey(),
+            'event_id' => $eventId,
+        ]);
 
-        return response()->json($entry);
+        // Wie incheckt, gaat ook naar het event. Zo blijft de rij bestaan.
+        $entry->is_going = true;
+        $entry->checked_in = true;
+        $entry->save();
+
+        return response()->json($entry->load('event'));
     }
 
     public function rate(Request $request, string $eventId): JsonResponse
