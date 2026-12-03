@@ -3,6 +3,7 @@
 use App\Models\EventCache;
 use App\Models\Friendship;
 use App\Models\User;
+use Carbon\Carbon;
 use Database\Seeders\EventCacheSeeder;
 use Database\Seeders\JuryEventSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -10,7 +11,11 @@ use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
 
-beforeEach(fn () => $this->seed(EventCacheSeeder::class));
+beforeEach(function () {
+    // Vast op een woensdagmiddag: 'vandaag' (nu + 4 en 5 uur) en 'morgen' botsen dan nooit met het weekend.
+    $this->travelTo(now()->next(Carbon::WEDNESDAY)->setTime(12, 0));
+    $this->seed(EventCacheSeeder::class);
+});
 
 test('every event has a category and empty extras without a token', function () {
     $events = $this->getJson('/api/events')->assertOk()->json('data');
@@ -33,6 +38,22 @@ test('filters by when', function () {
     $this->getJson('/api/events?when=tomorrow')->assertOk()->assertJsonCount(2, 'data');
     expect($this->getJson('/api/events?when=weekend')->json('data'))->not->toBeEmpty();
     $this->getJson('/api/events?when=all')->assertJsonPath('total', 23);
+});
+
+test('city filter and search ignore capitals and search also looks at the city', function () {
+    expect($this->getJson('/api/events?city=elsene')->json('total'))->toBeGreaterThan(0);
+    expect($this->getJson('/api/events?search=elsene')->json('total'))->toBeGreaterThan(0);
+});
+
+test('past events are not shown', function () {
+    $this->travelTo(now()->addYear());
+
+    $this->getJson('/api/events')->assertJsonPath('total', 0);
+    $this->getJson('/api/events/jury')->assertExactJson([]);
+});
+
+test('dates keep their offset', function () {
+    expect($this->getJson('/api/events')->json('data.0.start_date'))->toMatch('/T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/');
 });
 
 test('events are paginated', function () {

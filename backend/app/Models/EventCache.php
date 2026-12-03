@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 #[Fillable(['event_id', 'title', 'location_name', 'address', 'city', 'start_date', 'latitude', 'longitude', 'payload', 'cached_at'])]
@@ -35,6 +37,20 @@ class EventCache extends Model
             'payload' => 'array',
             'cached_at' => 'datetime',
         ];
+    }
+
+    // Datums met hun offset, zoals de UiTdatabank ze geeft (bv. 2026-12-05T20:00:00+01:00).
+    protected function serializeDate(DateTimeInterface $date): string
+    {
+        return $date->format('Y-m-d\TH:i:sP');
+    }
+
+    // Voorbij als het einde (of, zonder einde, het begin) voor nu ligt.
+    public function isOver(): bool
+    {
+        $end = isset($this->payload['endDate']) ? Carbon::parse($this->payload['endDate']) : $this->start_date;
+
+        return $end !== null && $end->isPast();
     }
 
     // Categorie uit de eventtype-term van de UiTdatabank, op basis van het label.

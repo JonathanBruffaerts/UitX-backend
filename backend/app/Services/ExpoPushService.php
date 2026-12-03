@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -20,13 +21,18 @@ class ExpoPushService
             'data' => $data,
         ]);
 
-        $response = Http::acceptJson()->post('https://exp.host/--/api/v2/push/send', [
-            'to' => $token,
-            'sound' => 'default',
-            'title' => $title,
-            'body' => $body,
-            'data' => $data,
-        ]);
+        // Geen verbinding met Expo: geen push, maar de rest (bv. een vriendverzoek) moet wel lukken.
+        try {
+            $response = Http::acceptJson()->post('https://exp.host/--/api/v2/push/send', [
+                'to' => $token,
+                'sound' => 'default',
+                'title' => $title,
+                'body' => $body,
+                'data' => $data,
+            ]);
+        } catch (ConnectionException) {
+            return false;
+        }
 
         return $response->successful();
     }

@@ -65,7 +65,8 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
+    // De events zijn in Belgie: zo kloppen het uur, 'vandaag' en de pushmeldingen.
+    'timezone' => 'Europe/Brussels',
 
     /*
     |--------------------------------------------------------------------------
