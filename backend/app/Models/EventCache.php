@@ -62,10 +62,10 @@ class EventCache extends Model
         return 'festival';
     }
 
-    // Laagste prijs uit priceInfo, of null als er geen prijs is.
+    // Laagste prijs uit priceInfo (zonder uitpas, net als de app), of null als er geen prijs is.
     public function minPrice(): ?float
     {
-        $prices = collect($this->payload['priceInfo'] ?? [])->pluck('price');
+        $prices = collect($this->payload['priceInfo'] ?? [])->where('category', '!=', 'uitpas')->pluck('price');
 
         return $prices->isEmpty() ? null : (float) $prices->min();
     }
