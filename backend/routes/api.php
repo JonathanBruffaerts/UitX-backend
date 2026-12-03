@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CodeLoginController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\FriendController;
 use App\Http\Controllers\UserEventController;
@@ -9,6 +10,10 @@ use Illuminate\Support\Facades\Route;
 // Accounts (publiek)
 Route::post('/register', [AuthController::class, 'register'])->name('register');
 Route::post('/login', [AuthController::class, 'login'])->name('login');
+
+// Login met e-mailcode (publiek, met rate limiting)
+Route::post('/login/code', [CodeLoginController::class, 'sendCode'])->middleware('throttle:5,1')->name('login.code');
+Route::post('/login/verify', [CodeLoginController::class, 'verify'])->middleware('throttle:10,1')->name('login.verify');
 
 // Events (publiek)
 Route::get('/events', [EventController::class, 'index'])->name('events.index');
