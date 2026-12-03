@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -18,6 +19,12 @@ class EventCache extends Model
     public $incrementing = false;
 
     public $timestamps = false;
+
+    // Events zonder foto tonen we nergens, ook niet als ze toch in de cache staan.
+    protected static function booted(): void
+    {
+        static::addGlobalScope('has_image', fn (Builder $query) => $query->whereNotNull('payload->image'));
+    }
 
     protected function casts(): array
     {
