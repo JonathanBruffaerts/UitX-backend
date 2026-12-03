@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Friendship;
+use App\Models\User;
 use App\Models\UserEvent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -85,26 +85,31 @@ class UserEventController extends Controller
 
     public function friendsEvents(Request $request): JsonResponse
     {
-        $userId = $request->user()->getKey();
-
-        $friendIds = Friendship::query()
-            ->where('status', 'accepted')
-            ->where(function ($query) use ($userId) {
-                $query->where('requester_id', $userId)
-                    ->orWhere('addressee_id', $userId);
-            })
-            ->get()
-            ->map(fn (Friendship $friendship) => $friendship->requester_id === $userId
-                ? $friendship->addressee_id
-                : $friendship->requester_id)
-            ->unique()
-            ->values();
+        $user = $request->user();
 
         $events = UserEvent::query()
-            ->whereIn('user_id', $friendIds)
+            ->whereIn('user_id', $user->friendIds())
             ->where('is_going', true)
             ->with(['user:id,name,avatar_url', 'event'])
             ->get();
+
+        $events->each(fn ($entry) => $entry->event?->withExtras($user));
+
+        return response()->json($events);
+    }
+
+    public function eventsOfFriend(Request $request, User $user): JsonResponse
+    {
+        if (! $request->user()->friendIds()->contains($user->id)) {
+            return response()->json(['message' => 'Dit is geen vriend van jou.'], 403);
+        }
+
+        $events = $user->userEvents()
+            ->where('is_going', true)
+            ->with('event')
+            ->get();
+
+        $events->each(fn ($entry) => $entry->event?->withExtras($request->user()));
 
         return response()->json($events);
     }
