@@ -1,0 +1,78 @@
+<?php
+
+use App\Models\EventCache;
+use App\Models\Friendship;
+use App\Models\User;
+use Database\Seeders\EventCacheSeeder;
+use Database\Seeders\JuryEventSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+
+uses(RefreshDatabase::class);
+
+beforeEach(fn () => $this->seed(EventCacheSeeder::class));
+
+test('every event has a category and empty extras without a token', function () {
+    $events = $this->getJson('/api/events')->assertOk()->json('data');
+
+    expect($events)->each->toHaveKeys(['category', 'friends_going', 'my_status']);
+    expect(collect($events)->pluck('category')->unique()->sort()->values()->all())
+        ->toBe(['concert', 'expo', 'festival', 'film', 'markt', 'nightlife', 'theater', 'workshop']);
+    expect($events[0]['friends_going'])->toBe([])->and($events[0]['my_status'])->toBeNull();
+});
+
+test('filters by category, free and price', function () {
+    $this->getJson('/api/events?category=film,expo')->assertJsonPath('total', 4);
+    $this->getJson('/api/events?free=1')->assertOk()->assertJsonCount(4, 'data');
+    $this->getJson('/api/events?price_max=5')->assertOk()->assertJsonCount(8, 'data');
+    $this->getJson('/api/events?city=Elsene&search=Foto')->assertJsonPath('total', 0);
+});
+
+test('filters by when', function () {
+    $this->getJson('/api/events?when=today')->assertOk()->assertJsonCount(2, 'data');
+    $this->getJson('/api/events?when=tomorrow')->assertOk()->assertJsonCount(2, 'data');
+    expect($this->getJson('/api/events?when=weekend')->json('data'))->not->toBeEmpty();
+    $this->getJson('/api/events?when=all')->assertJsonPath('total', 21);
+});
+
+test('events are paginated', function () {
+    $this->getJson('/api/events?page=2')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('current_page', 2);
+});
+
+test('friends going and my status show up with a token', function () {
+    $me = User::factory()->create();
+    $friend = User::factory()->create(['name' => 'Ahmed', 'avatar_url' => 'a.png']);
+    $stranger = User::factory()->create();
+    Friendship::create(['requester_id' => $me->id, 'addressee_id' => $friend->id, 'status' => 'accepted']);
+    $eventId = EventCache::orderBy('start_date')->first()->event_id;
+    $friend->userEvents()->create(['event_id' => $eventId, 'is_going' => true]);
+    $stranger->userEvents()->create(['event_id' => $eventId, 'is_going' => true]);
+    $me->userEvents()->create(['event_id' => $eventId, 'is_saved' => true]);
+    Sanctum::actingAs($me);
+
+    $this->getJson("/api/events/{$eventId}")->assertOk()
+        ->assertJsonPath('friends_going', [['id' => $friend->id, 'name' => 'Ahmed', 'avatar' => 'a.png']])
+        ->assertJsonPath('my_status', 'saved')
+        ->assertJsonPath('category', 'nightlife');
+    $this->getJson('/api/events')->assertJsonPath('data.0.friends_going.0.name', 'Ahmed');
+    $this->getJson('/api/friends/events')->assertJsonPath('0.event.friends_going.0.name', 'Ahmed');
+});
+
+test('the jury list is public', function () {
+    $this->seed(JuryEventSeeder::class);
+
+    $this->getJson('/api/events/jury')->assertOk()->assertJsonCount(5)->assertJsonStructure([['event_id', 'category']]);
+});
+
+test('events of a friend need a friendship', function () {
+    $me = User::factory()->create();
+    $friend = User::factory()->create();
+    $stranger = User::factory()->create();
+    Friendship::create(['requester_id' => $friend->id, 'addressee_id' => $me->id, 'status' => 'accepted']);
+    $eventId = EventCache::first()->event_id;
+    $friend->userEvents()->create(['event_id' => $eventId, 'is_going' => true]);
+    Sanctum::actingAs($me);
+
+    $this->getJson("/api/friends/{$friend->id}/events")->assertOk()->assertJsonCount(1)->assertJsonPath('0.event.event_id', $eventId);
+    $this->getJson("/api/friends/{$stranger->id}/events")->assertForbidden();
+});
