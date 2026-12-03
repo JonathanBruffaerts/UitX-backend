@@ -3,27 +3,32 @@
 namespace App\Services;
 
 use App\Models\EventCache;
-use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 
 class UitdatabankService
 {
-    public function hasKey(): bool
+    public function hasClientId(): bool
     {
-        return filled(config('services.uitdatabank.key'));
+        return filled(config('services.uitdatabank.client_id'));
     }
 
     /**
-     * Search API v3: GET {base_url}/events
-     * Haalt komende events op en bewaart ze in events_cache.
+     * Search API: GET {base_url}/events
+     * Haalt komende events met een foto op en bewaart ze in events_cache.
+     * Een aanroep = 1 request (limiet publiq: 60.000 per dag).
      */
     public function refresh(): bool
     {
-        $response = $this->client()->get($this->searchUrl(), [
-            'limit' => 100,
-            'dateFrom' => now()->toIso8601String(),
-            'sort' => ['startDate' => 'asc'],
-        ]);
+        $response = Http::acceptJson()
+            ->withHeaders(['X-Client-Id' => config('services.uitdatabank.client_id')])
+            ->get(rtrim(config('services.uitdatabank.base_url'), '/').'/events', [
+                'embed' => 'true',
+                'q' => 'mediaObjectsCount:[1 TO *]',
+                'dateFrom' => now()->toIso8601String(),
+                'sort' => ['availableTo' => 'asc'],
+                'start' => 0,
+                'limit' => 200,
+            ]);
 
         if (! $response->successful()) {
             return false;
@@ -36,40 +41,17 @@ class UitdatabankService
         return true;
     }
 
-    /**
-     * Entry API: GET {detail_url}/events/{id}
-     */
-    public function find(string $eventId): ?EventCache
+    private function store(array $event): void
     {
-        $response = $this->client()->get(rtrim(config('services.uitdatabank.detail_url'), '/').'/events/'.$eventId);
-
-        if (! $response->successful()) {
-            return null;
-        }
-
-        return $this->store($response->json());
-    }
-
-    private function client(): PendingRequest
-    {
-        return Http::acceptJson()->withHeaders(['X-Api-Key' => config('services.uitdatabank.key')]);
-    }
-
-    private function searchUrl(): string
-    {
-        return rtrim(config('services.uitdatabank.base_url'), '/').'/events';
-    }
-
-    private function store(array $event): ?EventCache
-    {
-        if (! isset($event['@id'])) {
-            return null;
+        // Geen event zonder id of zonder foto in de cache.
+        if (! isset($event['@id']) || empty($event['image'])) {
+            return;
         }
 
         $location = $event['location'] ?? [];
         $address = $location['address']['nl'] ?? $location['address'] ?? [];
 
-        return EventCache::updateOrCreate(['event_id' => basename($event['@id'])], [
+        EventCache::updateOrCreate(['event_id' => basename($event['@id'])], [
             'title' => $event['name']['nl'] ?? 'Geen titel',
             'location_name' => $location['name']['nl'] ?? null,
             'address' => trim(($address['streetAddress'] ?? '').', '.($address['postalCode'] ?? '').' '.($address['addressLocality'] ?? ''), ', ') ?: null,
