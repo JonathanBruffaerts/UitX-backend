@@ -5,55 +5,21 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    public function register(Request $request): JsonResponse
+    // Alleen lokaal: log in als de seed-gebruiker test@example.com.
+    public function testLogin(): JsonResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8'],
-            'language' => ['sometimes', 'string', 'in:nl,fr,en'],
-        ]);
+        $user = User::where('email', 'test@example.com')->first();
 
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password_hash' => $validated['password'], // Wordt automatisch gehasht via User casts
-            'language' => $validated['language'] ?? 'nl',
-        ]);
-
-        $token = $user->createToken('mobile-app')->plainTextToken;
-
-        return response()->json([
-            'user' => $user,
-            'token' => $token,
-        ], 201);
-    }
-
-    public function login(Request $request): JsonResponse
-    {
-        $validated = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
-        ]);
-
-        $user = User::where('email', $validated['email'])->first();
-
-        if (! $user || ! $user->password_hash || ! Hash::check($validated['password'], $user->password_hash)) {
-            throw ValidationException::withMessages([
-                'email' => ['De opgegeven inloggegevens zijn onjuist.'],
-            ]);
+        if (! $user) {
+            return response()->json(['message' => 'Geen testgebruiker. Doe eerst php artisan db:seed.'], 404);
         }
 
-        $token = $user->createToken('mobile-app')->plainTextToken;
-
         return response()->json([
             'user' => $user,
-            'token' => $token,
+            'token' => $user->createToken('mobile-app')->plainTextToken,
         ]);
     }
 
