@@ -26,6 +26,8 @@ class AuthController extends Controller
     public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()->delete();
+        // Geen pushmeldingen meer naar deze gsm na uitloggen.
+        $request->user()->update(['expo_push_token' => null]);
 
         return response()->json([
             'message' => 'Succesvol uitgelogd.',
