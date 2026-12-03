@@ -17,6 +17,7 @@ Route::post('/login/verify', [CodeLoginController::class, 'verify'])->middleware
 
 // Events (publiek)
 Route::get('/events', [EventController::class, 'index'])->name('events.index');
+Route::get('/events/jury', [EventController::class, 'jury'])->name('events.jury');
 Route::get('/events/{eventId}', [EventController::class, 'show'])->name('events.show');
 
 // Beveiligde routes (Sanctum token vereist)
@@ -42,4 +43,5 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/events/{eventId}/check-in', [UserEventController::class, 'checkIn'])->name('events.check-in');
     Route::post('/events/{eventId}/rate', [UserEventController::class, 'rate'])->name('events.rate');
     Route::get('/friends/events', [UserEventController::class, 'friendsEvents'])->name('friends.events');
+    Route::get('/friends/{user}/events', [UserEventController::class, 'eventsOfFriend'])->name('friends.user-events');
 });
