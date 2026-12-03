@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call(EventCacheSeeder::class);
+        $this->call(JuryEventSeeder::class);
 
         $me = User::factory()->create([
             'name' => 'Test User',

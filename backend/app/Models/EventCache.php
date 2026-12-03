@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 #[Fillable(['event_id', 'title', 'location_name', 'address', 'city', 'start_date', 'latitude', 'longitude', 'payload', 'cached_at'])]
 class EventCache extends Model
@@ -27,5 +28,61 @@ class EventCache extends Model
             'payload' => 'array',
             'cached_at' => 'datetime',
         ];
+    }
+
+    // Categorie uit de eventtype-term van de UiTdatabank, op basis van het label.
+    public function category(): string
+    {
+        $terms = collect($this->payload['terms'] ?? [])->where('domain', 'eventtype');
+        $label = mb_strtolower($terms->pluck('label')->implode(' '));
+
+        $words = [
+            'workshop' => ['cursus', 'workshop'],
+            'markt' => ['markt', 'braderie'],
+            'nightlife' => ['party', 'fuif', 'club'],
+            'film' => ['film', 'cinema'],
+            'expo' => ['tentoonstelling', 'expo'],
+            'theater' => ['theater', 'dans', 'voorstelling', 'comedy'],
+            'concert' => ['concert', 'muziek'],
+        ];
+
+        foreach ($words as $category => $list) {
+            if (Str::contains($label, $list)) {
+                return $category;
+            }
+        }
+
+        return 'festival';
+    }
+
+    // Laagste prijs uit priceInfo, of null als er geen prijs is.
+    public function minPrice(): ?float
+    {
+        $prices = collect($this->payload['priceInfo'] ?? [])->pluck('price');
+
+        return $prices->isEmpty() ? null : (float) $prices->min();
+    }
+
+    // Voegt category, friends_going en my_status toe voor de app.
+    public function withExtras(?User $user): static
+    {
+        $friendIds = $user?->friendIds() ?? collect();
+
+        $friends = UserEvent::query()
+            ->where('event_id', $this->event_id)
+            ->where('is_going', true)
+            ->whereIn('user_id', $friendIds)
+            ->with('user:id,name,avatar_url')
+            ->get()
+            ->map(fn ($entry) => ['id' => $entry->user->id, 'name' => $entry->user->name, 'avatar' => $entry->user->avatar_url])
+            ->values();
+
+        $mine = $user ? UserEvent::where('user_id', $user->id)->where('event_id', $this->event_id)->first() : null;
+
+        $this->setAttribute('category', $this->category());
+        $this->setAttribute('friends_going', $friends);
+        $this->setAttribute('my_status', $mine?->is_going ? 'going' : ($mine?->is_saved ? 'saved' : null));
+
+        return $this;
     }
 }
