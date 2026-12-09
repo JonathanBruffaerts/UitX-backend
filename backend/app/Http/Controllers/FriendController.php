@@ -58,19 +58,7 @@ class FriendController extends Controller
             return response()->json(['message' => 'Je kunt jezelf geen vriend verzoek sturen.'], 422);
         }
 
-        $existing = Friendship::query()
-            ->where(function ($query) use ($requesterId, $user) {
-                $query->where(function ($query) use ($requesterId, $user) {
-                    $query->where('requester_id', $requesterId)
-                        ->where('addressee_id', $user->getKey());
-                })->orWhere(function ($query) use ($requesterId, $user) {
-                    $query->where('requester_id', $user->getKey())
-                        ->where('addressee_id', $requesterId);
-                });
-            })
-            ->first();
-
-        if ($existing) {
+        if ($request->user()->friendshipWith($user)->exists()) {
             return response()->json(['message' => 'Er bestaat al een vriendschapsverzoek of vriendschap.'], 409);
         }
 
@@ -97,7 +85,7 @@ class FriendController extends Controller
     {
         $friendship = Friendship::query()
             ->where('requester_id', $user->getKey())
-            ->where('addressee_id', $requesterId = $request->user()->getKey())
+            ->where('addressee_id', $request->user()->getKey())
             ->where('status', 'pending')
             ->first();
 
@@ -122,19 +110,7 @@ class FriendController extends Controller
 
     public function destroy(Request $request, User $user): JsonResponse
     {
-        $userId = $request->user()->getKey();
-
-        $deleted = Friendship::query()
-            ->where(function ($query) use ($userId, $user) {
-                $query->where(function ($query) use ($userId, $user) {
-                    $query->where('requester_id', $userId)
-                        ->where('addressee_id', $user->getKey());
-                })->orWhere(function ($query) use ($userId, $user) {
-                    $query->where('requester_id', $user->getKey())
-                        ->where('addressee_id', $userId);
-                });
-            })
-            ->delete();
+        $deleted = $request->user()->friendshipWith($user)->delete();
 
         if (! $deleted) {
             return response()->json(['message' => 'Vriendschap niet gevonden.'], 404);
