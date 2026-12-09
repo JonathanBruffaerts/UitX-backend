@@ -25,6 +25,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Vrienden
     Route::get('/users', [FriendController::class, 'indexUsers'])->name('users.index');
+    Route::get('/users/{user}', [FriendController::class, 'showUser'])->name('users.show');
     Route::get('/friends', [FriendController::class, 'index'])->name('friends.index');
     Route::post('/friends/{user}', [FriendController::class, 'request'])->name('friends.request');
     Route::post('/friends/{user}/accept', [FriendController::class, 'accept'])->name('friends.accept');

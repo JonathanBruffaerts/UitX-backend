@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
         $me = User::factory()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
+            'friend_code' => 'UITX-TEST',
         ]);
 
         $friends = [];
@@ -36,6 +37,21 @@ class DatabaseSeeder extends Seeder
                 'status' => $name === 'Hamza' ? 'pending' : 'accepted',
             ]);
         }
+
+        // Yasmine kent de testgebruiker nog niet (toevoegen testen, ook met haar code UITX-YAS2).
+        // De testgebruiker vroeg Nora al, zij antwoordde nog niet (annuleren testen).
+        User::factory()->create([
+            'name' => 'Yasmine',
+            'email' => 'yasmine@example.com',
+            'friend_code' => 'UITX-YAS2',
+            'avatar_url' => 'https://i.pravatar.cc/150?img=20',
+        ]);
+        $nora = User::factory()->create([
+            'name' => 'Nora',
+            'email' => 'nora@example.com',
+            'avatar_url' => 'https://i.pravatar.cc/150?img=21',
+        ]);
+        Friendship::create(['requester_id' => $me->id, 'addressee_id' => $nora->id, 'status' => 'pending']);
 
         // Vrienden gaan naar events, de testgebruiker bewaart er een paar.
         $eventIds = EventCache::orderBy('start_date')->pluck('event_id');
