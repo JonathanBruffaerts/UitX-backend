@@ -80,13 +80,18 @@ class User extends Authenticatable
             ->values();
     }
 
+    // De vriendschap (of het verzoek) tussen mij en de ander, in welke richting ook.
+    public function friendshipWith(User $other)
+    {
+        return Friendship::query()
+            ->where(fn ($query) => $query->where('requester_id', $this->id)->where('addressee_id', $other->id))
+            ->orWhere(fn ($query) => $query->where('requester_id', $other->id)->where('addressee_id', $this->id));
+    }
+
     // "friend" (geaccepteerd), "sent" (ik vroeg), "incoming" (de ander vroeg) of "none".
     public function relationTo(User $other): string
     {
-        $friendship = Friendship::query()
-            ->where(fn ($query) => $query->where('requester_id', $this->id)->where('addressee_id', $other->id))
-            ->orWhere(fn ($query) => $query->where('requester_id', $other->id)->where('addressee_id', $this->id))
-            ->first();
+        $friendship = $this->friendshipWith($other)->first();
 
         return match (true) {
             $friendship === null => 'none',
