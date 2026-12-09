@@ -12,8 +12,10 @@ class DatabaseSeeder extends Seeder
 {
     public function run(UitdatabankService $uitdatabank): void
     {
-        // Echte events rond Brussel bij publiq (1 request). Zonder client id of internet blijft de cache leeg.
-        if ($uitdatabank->hasClientId() && ! $uitdatabank->search(UitdatabankService::BRUSSELS, 0, 40)) {
+        // Echte events rond Brussel bij publiq (1 request), vanaf volgende week: zo zijn de plannen
+        // van de vrienden niet na een dag al voorbij. Zonder client id of internet blijft de cache leeg.
+        $fromNextWeek = array_merge(UitdatabankService::BRUSSELS, ['dateFrom' => now()->addWeek()->toIso8601String()]);
+        if ($uitdatabank->hasClientId() && ! $uitdatabank->search($fromNextWeek, 0, 40)) {
             $this->command?->warn('Geen events van publiq gekregen.');
         }
 

@@ -77,7 +77,7 @@ class EventCache extends Model
             && ($end === null || $end >= $from);
     }
 
-    // Categorie uit de eventtype-term van de UiTdatabank. Andere types tonen we als festival.
+    // Categorie uit de eventtype-term van de UiTdatabank. Andere types (lezing, sport, ...) worden "andere".
     public function category(): string
     {
         $termIds = collect($this->payload['terms'] ?? [])->where('domain', 'eventtype')->pluck('id');
@@ -88,7 +88,7 @@ class EventCache extends Model
             }
         }
 
-        return 'festival';
+        return 'andere';
     }
 
     // Laagste prijs uit priceInfo (zonder uitpas, net als de app), of null als er geen prijs is.
