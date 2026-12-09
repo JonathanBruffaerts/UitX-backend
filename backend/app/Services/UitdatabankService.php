@@ -3,64 +3,117 @@
 namespace App\Services;
 
 use App\Models\EventCache;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 
 class UitdatabankService
 {
+    // Brussel: het voorbeeld uit de mail van publiq.
+    public const BRUSSELS = ['coordinates' => '50.8511740,4.3386740', 'distance' => '10km'];
+
     public function hasClientId(): bool
     {
         return filled(config('services.uitdatabank.client_id'));
     }
 
     /**
-     * Search API: GET {base_url}/events
-     * Haalt komende events met een foto op en bewaart ze in events_cache.
-     * Een aanroep = 1 request (limiet publiq: 60.000 per dag).
+     * Search API: GET {base_url}/events met de filters erbij.
+     * Bewaart elk event in events_cache en geeft de id's (in de volgorde van publiq) en het totaal terug.
+     * Null als publiq faalt. Een aanroep = 1 request (limiet publiq: 60.000 per dag).
      */
-    public function refresh(): bool
+    public function search(array $filters, int $start = 0, int $limit = 20): ?array
     {
-        $response = Http::acceptJson()
-            ->withHeaders(['X-Client-Id' => config('services.uitdatabank.client_id')])
-            ->get(rtrim(config('services.uitdatabank.base_url'), '/').'/events', [
-                'embed' => 'true',
-                'q' => 'mediaObjectsCount:[1 TO *]',
-                'dateFrom' => now()->toIso8601String(),
-                'sort' => ['availableTo' => 'asc'],
-                'start' => 0,
-                'limit' => 200,
-            ]);
+        $response = $this->get(array_merge([
+            'embed' => 'true',
+            'hasMediaObjects' => 'true',
+            'childrenOnly' => 'false',
+            'dateFrom' => now()->toIso8601String(),
+            'sort' => ['availableTo' => 'asc'],
+        ], $filters, ['start' => $start, 'limit' => $limit]));
 
-        if (! $response->successful()) {
-            return false;
+        if (! $response) {
+            return null;
         }
 
-        foreach ($response->json('member', []) as $event) {
-            $this->store($event);
-        }
+        $ids = collect($response->json('member', []))
+            ->map(fn ($event) => $this->store($event)?->event_id)
+            ->filter()
+            ->values()
+            ->all();
 
-        return true;
+        return ['ids' => $ids, 'total' => (int) $response->json('totalItems', 0)];
     }
 
-    private function store(array $event): void
+    // Een event dat nog niet in de cache staat, op id (parameter id van de Search API).
+    public function find(string $eventId): ?EventCache
+    {
+        $event = $this->get(['embed' => 'true', 'id' => $eventId])?->json('member.0');
+
+        return $event ? $this->store($event) : null;
+    }
+
+    private function get(array $query): ?Response
+    {
+        try {
+            $response = Http::acceptJson()
+                ->timeout(10)
+                ->withHeaders(['X-Client-Id' => config('services.uitdatabank.client_id')])
+                ->get(rtrim(config('services.uitdatabank.base_url'), '/').'/events', $query);
+        } catch (ConnectionException) {
+            return null;
+        }
+
+        return $response->successful() ? $response : null;
+    }
+
+    private function store(array $event): ?EventCache
     {
         // Geen event zonder id of zonder foto in de cache.
         if (! isset($event['@id']) || empty($event['image'])) {
-            return;
+            return null;
         }
 
         $location = $event['location'] ?? [];
-        $address = $location['address']['nl'] ?? $location['address'] ?? [];
+        $address = $this->inDutch($location['address'] ?? []) ?? [];
 
-        EventCache::updateOrCreate(['event_id' => basename($event['@id'])], [
-            'title' => $event['name']['nl'] ?? 'Geen titel',
-            'location_name' => $location['name']['nl'] ?? null,
+        return EventCache::updateOrCreate(['event_id' => basename($event['@id'])], [
+            'title' => $this->inDutch($event['name'] ?? []) ?? 'Geen titel',
+            'location_name' => $this->inDutch($location['name'] ?? []),
             'address' => trim(($address['streetAddress'] ?? '').', '.($address['postalCode'] ?? '').' '.($address['addressLocality'] ?? ''), ', ') ?: null,
             'city' => $address['addressLocality'] ?? null,
-            'start_date' => $event['startDate'] ?? null,
+            'start_date' => $this->startDate($event),
             'latitude' => $location['geo']['latitude'] ?? null,
             'longitude' => $location['geo']['longitude'] ?? null,
             'payload' => $event,
             'cached_at' => now(),
         ]);
+    }
+
+    // Teksten staan per taal (nl, fr, en, ...). Nederlands, anders de eerste taal die er is.
+    private function inDutch(array $values): mixed
+    {
+        return $values['nl'] ?? Arr::first($values);
+    }
+
+    // De eerstvolgende datum van het event, in Europe/Brussels (publiq geeft soms +00:00).
+    private function startDate(array $event): ?Carbon
+    {
+        // single en multiple: de eerste subEvent die nog niet voorbij is. periodic: startDate. permanent: geen datum.
+        $next = collect($event['subEvent'] ?? [])
+            ->sortBy(fn ($subEvent) => strtotime($subEvent['startDate'] ?? ''))
+            ->first(fn ($subEvent) => isset($subEvent['startDate']) && Carbon::parse($subEvent['endDate'] ?? $subEvent['startDate'])->isFuture());
+        $date = $next['startDate'] ?? $event['startDate'] ?? null;
+
+        if (! $date) {
+            return null;
+        }
+
+        $start = Carbon::parse($date)->setTimezone(config('app.timezone'));
+
+        // Al bezig sinds een vorige dag: vandaag, op het uur van de start.
+        return $start->isBefore(today()) ? today()->setTimeFrom($start) : $start;
     }
 }

@@ -37,7 +37,7 @@ return [
 
     'uitdatabank' => [
         'client_id' => env('UITDATABANK_CLIENT_ID'),
-        'base_url' => env('UITDATABANK_BASE_URL', 'https://search-test.uitdatabank.be'),
+        'base_url' => env('UITDATABANK_BASE_URL', 'https://search.uitdatabank.be'),
     ],
 
 ];
