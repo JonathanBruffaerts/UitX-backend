@@ -70,6 +70,7 @@ class EventController extends Controller
     }
 
     // Uit de cache. Staat het event er niet in, dan halen we het bij publiq.
+    // Zelfde vorm als een event in de lijsten (met payload), zodat de app overal toEvent() kan gebruiken.
     public function show(string $eventId): JsonResponse
     {
         $event = EventCache::find($eventId)
@@ -79,9 +80,7 @@ class EventController extends Controller
             return response()->json(['message' => 'Event niet gevonden.'], 404);
         }
 
-        $extras = $event->withExtras(auth('sanctum')->user())->only(['event_id', 'category', 'friends_going', 'my_status']);
-
-        return response()->json(array_merge($event->payload, $extras));
+        return response()->json($event->withExtras(auth('sanctum')->user()));
     }
 
     // Live zoeken bij publiq. De id's blijven 10 minuten bewaard per vraag, zodat dezelfde vraag niet opnieuw naar publiq gaat.

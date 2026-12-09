@@ -297,7 +297,7 @@ test('an event with more dates gets the next date that is not over', function ()
 test('an unknown event is fetched at publiq by id and stored', function () {
     Http::fake(['*' => Http::response(publiqPage([publiqEvent('new-one')]))]);
 
-    $this->getJson('/api/events/new-one')->assertOk()->assertJsonPath('event_id', 'new-one')->assertJsonPath('name.nl', 'Echt event');
+    $this->getJson('/api/events/new-one')->assertOk()->assertJsonPath('event_id', 'new-one')->assertJsonPath('payload.name.nl', 'Echt event');
 
     expect(sentToPubliq()->data())->toMatchArray(['id' => 'new-one', 'embed' => 'true'])
         ->and(EventCache::find('new-one'))->not->toBeNull();
