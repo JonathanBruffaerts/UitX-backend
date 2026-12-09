@@ -88,6 +88,7 @@ test('events are searched live at publiq, around Brussels by default', function 
             'embed' => 'true',
             'hasMediaObjects' => 'true',
             'childrenOnly' => 'false',
+            'minAge' => '12',
             'coordinates' => '50.8511740,4.3386740',
             'distance' => '10km',
             'dateFrom' => '2026-12-09T15:00:00+01:00',
@@ -356,4 +357,11 @@ test('check-in keeps the row and sets going', function () {
         ->assertJsonPath('checked_in', true);
 
     $this->assertDatabaseHas('user_events', ['event_id' => $eventId, 'is_going' => true, 'checked_in' => true]);
+});
+
+test('an event type outside the 8 categories becomes andere', function () {
+    $lecture = publiqEvent('lezing', ['terms' => [['id' => '0.17.0.0.0', 'label' => 'Lezing of congres', 'domain' => 'eventtype']]]);
+    Http::fake(['*' => Http::response(publiqPage([$lecture]))]);
+
+    expect($this->getJson('/api/events')->assertOk()->json('data.0.category'))->toBe('andere');
 });

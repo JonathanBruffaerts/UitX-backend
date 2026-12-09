@@ -30,6 +30,8 @@ class UitdatabankService
             'embed' => 'true',
             'hasMediaObjects' => 'true',
             'childrenOnly' => 'false',
+            // Geschikt voor 12 jaar of ouder (events voor alle leeftijden blijven).
+            'minAge' => 12,
             'dateFrom' => now()->toIso8601String(),
             'sort' => ['availableTo' => 'asc'],
         ], $filters, ['start' => $start, 'limit' => $limit]));
