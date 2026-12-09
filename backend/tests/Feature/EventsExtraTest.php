@@ -38,6 +38,10 @@ test('filters by when', function () {
     $this->getJson('/api/events?when=tomorrow')->assertOk()->assertJsonCount(2, 'data');
     expect($this->getJson('/api/events?when=weekend')->json('data'))->not->toBeEmpty();
     $this->getJson('/api/events?when=all')->assertJsonPath('total', 23);
+
+    $tomorrow = now()->addDay()->toDateString();
+    $this->getJson("/api/events?when=date&date_from={$tomorrow}&date_to={$tomorrow}")->assertOk()->assertJsonCount(2, 'data');
+    $this->getJson('/api/events?when=date&date_from='.now()->toDateString().'&date_to='.$tomorrow)->assertJsonCount(4, 'data');
 });
 
 test('city filter and search ignore capitals and search also looks at the city', function () {

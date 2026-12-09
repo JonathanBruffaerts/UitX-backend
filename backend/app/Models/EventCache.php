@@ -7,7 +7,6 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 
 #[Fillable(['event_id', 'title', 'location_name', 'address', 'city', 'start_date', 'latitude', 'longitude', 'payload', 'cached_at'])]
 class EventCache extends Model
@@ -45,32 +44,44 @@ class EventCache extends Model
         return $date->format('Y-m-d\TH:i:sP');
     }
 
-    // Voorbij als het einde (of, zonder einde, het begin) voor nu ligt.
-    public function isOver(): bool
-    {
-        $end = isset($this->payload['endDate']) ? Carbon::parse($this->payload['endDate']) : $this->start_date;
+    // Eventtype-term-id's per categorie van de app, uit de officiele taxonomie: https://taxonomy.uitdatabank.be/terms
+    public const CATEGORY_TERMS = [
+        'concert' => ['0.50.4.0.0'],
+        'expo' => ['0.0.0.0.0'],
+        'theater' => ['0.55.0.0.0', '0.54.0.0.0'],
+        'film' => ['0.50.6.0.0'],
+        'nightlife' => ['0.49.0.0.0'],
+        'festival' => ['0.5.0.0.0'],
+        'markt' => ['0.37.0.0.0'],
+        'workshop' => ['0.3.1.0.0', '0.3.1.0.1'],
+    ];
 
-        return $end !== null && $end->isPast();
+    // Einde uit de UiTdatabank, of het begin als er geen einde is.
+    public function endDate(): ?Carbon
+    {
+        return isset($this->payload['endDate']) ? Carbon::parse($this->payload['endDate']) : $this->start_date;
     }
 
-    // Categorie uit de eventtype-term van de UiTdatabank, op basis van het label.
+    // Voorbij als het einde voor nu ligt.
+    public function isOver(): bool
+    {
+        return $this->endDate()?->isPast() ?? false;
+    }
+
+    // Loopt het event (een deel van) de tijd tussen from en to? Zonder datums (permanent): altijd.
+    public function happensBetween(Carbon $from, Carbon $to): bool
+    {
+        return ($this->start_date === null || $this->start_date <= $to)
+            && ($this->endDate() === null || $this->endDate() >= $from);
+    }
+
+    // Categorie uit de eventtype-term van de UiTdatabank. Andere types tonen we als festival.
     public function category(): string
     {
-        $terms = collect($this->payload['terms'] ?? [])->where('domain', 'eventtype');
-        $label = mb_strtolower($terms->pluck('label')->implode(' '));
+        $termIds = collect($this->payload['terms'] ?? [])->where('domain', 'eventtype')->pluck('id');
 
-        $words = [
-            'workshop' => ['cursus', 'workshop'],
-            'markt' => ['markt', 'braderie'],
-            'nightlife' => ['party', 'fuif', 'club'],
-            'film' => ['film', 'cinema'],
-            'expo' => ['tentoonstelling', 'expo'],
-            'theater' => ['theater', 'dans', 'voorstelling', 'comedy'],
-            'concert' => ['concert', 'muziek'],
-        ];
-
-        foreach ($words as $category => $list) {
-            if (Str::contains($label, $list)) {
+        foreach (self::CATEGORY_TERMS as $category => $ids) {
+            if ($termIds->intersect($ids)->isNotEmpty()) {
                 return $category;
             }
         }

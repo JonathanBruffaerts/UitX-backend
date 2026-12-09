@@ -5,13 +5,18 @@ namespace Database\Seeders;
 use App\Models\EventCache;
 use App\Models\Friendship;
 use App\Models\User;
+use App\Services\UitdatabankService;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    public function run(): void
+    public function run(UitdatabankService $uitdatabank): void
     {
-        $this->call(EventCacheSeeder::class);
+        // Echte events rond Brussel bij publiq (1 request). Zonder client id of internet blijft de cache leeg.
+        if ($uitdatabank->hasClientId() && ! $uitdatabank->search(UitdatabankService::BRUSSELS, 0, 40)) {
+            $this->command?->warn('Geen events van publiq gekregen.');
+        }
+
         $this->call(JuryEventSeeder::class);
 
         $me = User::factory()->create([
@@ -53,8 +58,14 @@ class DatabaseSeeder extends Seeder
         ]);
         Friendship::create(['requester_id' => $me->id, 'addressee_id' => $nora->id, 'status' => 'pending']);
 
-        // Vrienden gaan naar events, de testgebruiker bewaart er een paar.
+        // Vrienden gaan naar events, de testgebruiker bewaart er een paar. Daarvoor zijn 16 events nodig.
         $eventIds = EventCache::orderBy('start_date')->pluck('event_id');
+
+        if ($eventIds->count() < 16) {
+            $this->command?->warn('Te weinig events: vrienden gaan nergens naartoe.');
+
+            return;
+        }
 
         foreach (array_values($friends) as $index => $friend) {
             foreach ([$index % 6, ($index + 2) % 6 + 2, 8 + $index] as $eventIndex) {

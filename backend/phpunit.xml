@@ -32,5 +32,7 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="UITDATABANK_CLIENT_ID" value="" force="true"/>
+        <env name="UITDATABANK_BASE_URL" value="https://uitdatabank.test" force="true"/>
     </php>
 </phpunit>

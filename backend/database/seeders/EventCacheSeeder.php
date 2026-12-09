@@ -6,18 +6,19 @@ use App\Models\EventCache;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 
+// Nepevents, alleen voor de tests. De echte seed (DatabaseSeeder) haalt echte events bij publiq.
 class EventCacheSeeder extends Seeder
 {
-    // Categorie (eventtype-term) per sleutel: id en label zoals bij de UiTdatabank.
+    // Categorie (eventtype-term) per sleutel: id en label uit de taxonomie van de UiTdatabank.
     private const CATEGORIES = [
         'concert' => ['0.50.4.0.0', 'Concert'],
-        'expo' => ['0.57.0.0.0', 'Tentoonstelling'],
-        'theater' => ['0.54.0.0.0', 'Theatervoorstelling'],
-        'film' => ['0.50.6.0.0', 'Filmvoorstelling'],
-        'nightlife' => ['0.50.2.0.0', 'Party of fuif'],
+        'expo' => ['0.0.0.0.0', 'Tentoonstelling'],
+        'theater' => ['0.55.0.0.0', 'Theatervoorstelling'],
+        'film' => ['0.50.6.0.0', 'Film'],
+        'nightlife' => ['0.49.0.0.0', 'Party of fuif'],
         'festival' => ['0.5.0.0.0', 'Festival'],
-        'markt' => ['0.37.0.0.0', 'Markt of braderie'],
-        'workshop' => ['0.3.1.0.0', 'Cursus of workshop'],
+        'markt' => ['0.37.0.0.0', 'Markt, braderie of kermis'],
+        'workshop' => ['0.3.1.0.0', 'Lessenreeks'],
     ];
 
     public function run(): void
