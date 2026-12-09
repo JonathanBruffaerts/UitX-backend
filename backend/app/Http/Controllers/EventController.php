@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\DB;
 
 class EventController extends Controller
 {
+    private const PER_PAGE = 20;
+
     public function __construct(private UitdatabankService $uitdatabank) {}
 
     public function index(Request $request): JsonResponse
@@ -38,7 +40,7 @@ class EventController extends Controller
             $total = min($found['total'], 10000);
         } else {
             $all = $this->searchInCache($request);
-            $events = $all->forPage($page, 20)->values();
+            $events = $all->forPage($page, self::PER_PAGE)->values();
             $total = $all->count();
         }
 
@@ -47,7 +49,7 @@ class EventController extends Controller
         return response()->json(new LengthAwarePaginator(
             $events->map(fn ($event) => $event->withExtras($user)),
             $total,
-            20,
+            self::PER_PAGE,
             $page,
             ['path' => $request->url(), 'query' => $request->query()],
         ));
@@ -77,7 +79,9 @@ class EventController extends Controller
             return response()->json(['message' => 'Event niet gevonden.'], 404);
         }
 
-        return response()->json(array_merge($event->payload, $event->withExtras(auth('sanctum')->user())->only(['event_id', 'category', 'friends_going', 'my_status'])));
+        $extras = $event->withExtras(auth('sanctum')->user())->only(['event_id', 'category', 'friends_going', 'my_status']);
+
+        return response()->json(array_merge($event->payload, $extras));
     }
 
     // Live zoeken bij publiq. De id's blijven 10 minuten bewaard per vraag, zodat dezelfde vraag niet opnieuw naar publiq gaat.
@@ -91,7 +95,7 @@ class EventController extends Controller
         return Cache::remember(
             'events:'.md5((string) $request->getQueryString()),
             now()->addMinutes(10),
-            fn () => $this->uitdatabank->search($this->publiqFilters($request), ($page - 1) * 20),
+            fn () => $this->uitdatabank->search($this->publiqFilters($request), ($page - 1) * self::PER_PAGE),
         );
     }
 
@@ -203,11 +207,12 @@ class EventController extends Controller
     private function period(Request $request): ?array
     {
         $today = now()->startOfDay();
+        $tomorrow = $today->copy()->addDay();
         $saturday = now()->startOfWeek(Carbon::MONDAY)->addDays(5);
 
         [$from, $to] = match ($request->query('when')) {
             'today' => [$today, $today->copy()->endOfDay()],
-            'tomorrow' => [$today->copy()->addDay(), $today->copy()->addDay()->endOfDay()],
+            'tomorrow' => [$tomorrow, $tomorrow->copy()->endOfDay()],
             'weekend' => [$saturday, $saturday->copy()->addDay()->endOfDay()],
             'month' => [$today, $today->copy()->endOfMonth()],
             'date' => [

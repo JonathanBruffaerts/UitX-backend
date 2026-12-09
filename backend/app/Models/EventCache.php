@@ -71,8 +71,10 @@ class EventCache extends Model
     // Loopt het event (een deel van) de tijd tussen from en to? Zonder datums (permanent): altijd.
     public function happensBetween(Carbon $from, Carbon $to): bool
     {
+        $end = $this->endDate();
+
         return ($this->start_date === null || $this->start_date <= $to)
-            && ($this->endDate() === null || $this->endDate() >= $from);
+            && ($end === null || $end >= $from);
     }
 
     // Categorie uit de eventtype-term van de UiTdatabank. Andere types tonen we als festival.
