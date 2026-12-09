@@ -42,12 +42,12 @@ test('an event without a photo is not shown in friend events', function () {
 
 test('events without a price or ticket link work', function () {
     $this->getJson('/api/events/'.WITHOUT_PRICE)->assertOk()
-        ->assertJsonMissingPath('priceInfo')
-        ->assertJsonPath('bookingInfo.url', 'https://www.visit.brussels/nl');
+        ->assertJsonMissingPath('payload.priceInfo')
+        ->assertJsonPath('payload.bookingInfo.url', 'https://www.visit.brussels/nl');
 
     $this->getJson('/api/events/'.WITHOUT_TICKET)->assertOk()
-        ->assertJsonMissingPath('bookingInfo')
-        ->assertJsonPath('priceInfo.0.price', 10);
+        ->assertJsonMissingPath('payload.bookingInfo')
+        ->assertJsonPath('payload.priceInfo.0.price', 10);
 });
 
 test('price filters leave out events without a price', function () {
