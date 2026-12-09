@@ -12,18 +12,27 @@ class FriendController extends Controller
 {
     public function indexUsers(Request $request): JsonResponse
     {
+        $me = $request->user();
         $search = trim((string) $request->query('search', ''));
 
+        // De code mag met of zonder "UITX", streepje en hoofdletters: "4k9p" vindt "UITX-4K9P".
+        $code = 'UITX-'.str($search)->upper()->remove(['-', ' '])->chopStart('UITX');
+
         $users = User::query()
-            ->select(['id', 'name', 'avatar_url'])
-            ->whereKeyNot($request->user()->getKey())
-            ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
-                $query->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
-            }))
-            ->paginate(20);
+            ->whereKeyNot($me->getKey())
+            // Te korte zoekterm: lege lijst.
+            ->when(mb_strlen($search) < 2, fn ($query) => $query->whereRaw('0 = 1'))
+            ->where(fn ($query) => $query->whereLike('name', "%{$search}%")->orWhere('friend_code', $code))
+            ->orderBy('name')
+            ->paginate(20)
+            ->through(fn ($user) => $this->userCard($me, $user));
 
         return response()->json($users);
+    }
+
+    public function showUser(Request $request, User $user): JsonResponse
+    {
+        return response()->json($this->userCard($request->user(), $user));
     }
 
     public function index(Request $request): JsonResponse
@@ -132,5 +141,16 @@ class FriendController extends Controller
         }
 
         return response()->json(['message' => 'Vriendschap verwijderd.']);
+    }
+
+    // Geen e-mail en geen vriendencode van anderen.
+    private function userCard(User $me, User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'avatar_url' => $user->avatar_url,
+            'relation' => $me->relationTo($user),
+        ];
     }
 }

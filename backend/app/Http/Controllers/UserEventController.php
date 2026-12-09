@@ -91,7 +91,9 @@ class UserEventController extends Controller
             ->whereIn('user_id', $user->friendIds())
             ->where('is_going', true)
             ->with(['user:id,name,avatar_url', 'event'])
-            ->get();
+            ->get()
+            ->filter(fn ($entry) => $this->isUpcoming($entry))
+            ->values();
 
         $events->each(fn ($entry) => $entry->event?->withExtras($user));
 
@@ -107,11 +109,19 @@ class UserEventController extends Controller
         $events = $user->userEvents()
             ->where('is_going', true)
             ->with('event')
-            ->get();
+            ->get()
+            ->filter(fn ($entry) => $this->isUpcoming($entry))
+            ->values();
 
         $events->each(fn ($entry) => $entry->event?->withExtras($request->user()));
 
         return response()->json($events);
+    }
+
+    // Alleen komende events, net als GET /events (zonder event in de cache: weg).
+    private function isUpcoming(UserEvent $entry): bool
+    {
+        return $entry->event !== null && ! $entry->event->isOver();
     }
 
     private function updateState(Request $request, string $eventId, string $column, bool $value): UserEvent
