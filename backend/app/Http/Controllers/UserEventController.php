@@ -95,7 +95,7 @@ class UserEventController extends Controller
             ->filter(fn ($entry) => $this->isUpcoming($entry))
             ->values();
 
-        $events->each(fn ($entry) => $entry->event?->withExtras($user));
+        $events->each(fn ($entry) => $entry->event->withExtras($user));
 
         return response()->json($events);
     }
@@ -113,7 +113,7 @@ class UserEventController extends Controller
             ->filter(fn ($entry) => $this->isUpcoming($entry))
             ->values();
 
-        $events->each(fn ($entry) => $entry->event?->withExtras($request->user()));
+        $events->each(fn ($entry) => $entry->event->withExtras($request->user()));
 
         return response()->json($events);
     }
