@@ -8,10 +8,10 @@ use Illuminate\Http\Request;
 
 class AuthController extends Controller
 {
-    // Alleen lokaal: log in als de seed-gebruiker test@example.com.
+    // Alleen lokaal: log in als de seed-gebruiker met friend code UITX-TEST.
     public function testLogin(): JsonResponse
     {
-        $user = User::where('email', 'test@example.com')->first();
+        $user = User::where('friend_code', 'UITX-TEST')->first();
 
         if (! $user) {
             return response()->json(['message' => 'Geen testgebruiker. Doe eerst php artisan db:seed.'], 404);
