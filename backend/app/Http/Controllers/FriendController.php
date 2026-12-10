@@ -12,6 +12,8 @@ class FriendController extends Controller
 {
     public function indexUsers(Request $request): JsonResponse
     {
+        $request->validate(['search' => ['nullable', 'string']]);
+
         $me = $request->user();
         $search = trim((string) $request->query('search', ''));
 

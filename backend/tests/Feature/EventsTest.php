@@ -394,3 +394,9 @@ test('the api is throttled per minute', function () {
 
     $this->getJson('/api/events')->assertOk()->assertHeader('X-RateLimit-Limit', 240);
 });
+
+test('a filter as an array gives 422, not 500', function (string $param) {
+    config(['services.uitdatabank.client_id' => null]);
+
+    $this->getJson("/api/events?{$param}[]=x")->assertUnprocessable()->assertJsonValidationErrors($param);
+})->with(['search', 'category', 'city', 'when', 'region', 'coordinates', 'distance', 'price_max', 'date_from']);

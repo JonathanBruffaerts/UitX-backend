@@ -203,3 +203,9 @@ test('events of someone who is not your friend are forbidden', function () {
     $this->getJson("/api/friends/{$stranger->id}/events")->assertForbidden();
     $this->getJson("/api/friends/{$pending->id}/events")->assertForbidden();
 });
+
+test('search as an array gives 422, not 500', function () {
+    Sanctum::actingAs(User::factory()->create());
+
+    $this->getJson('/api/users?search[]=x')->assertUnprocessable()->assertJsonValidationErrors('search');
+});

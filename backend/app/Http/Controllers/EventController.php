@@ -27,6 +27,12 @@ class EventController extends Controller
             'date_from' => ['nullable', 'required_if:when,date', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
             'price_max' => ['nullable', 'numeric', 'min:0'],
+            // altijd tekst: ?when[]=x is een array en dat gaf een 500
+            'search' => ['nullable', 'string'],
+            'category' => ['nullable', 'string'],
+            'city' => ['nullable', 'string'],
+            'when' => ['nullable', 'string'],
+            'region' => ['nullable', 'string'],
         ]);
 
         $page = max(1, (int) $request->query('page', 1));
