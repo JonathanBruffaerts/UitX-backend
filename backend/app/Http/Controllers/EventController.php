@@ -50,10 +50,10 @@ class EventController extends Controller
             $total = $all->count();
         }
 
-        $user = auth('sanctum')->user();
+        EventCache::addExtras($events, auth('sanctum')->user());
 
         return response()->json(new LengthAwarePaginator(
-            $events->map(fn ($event) => $event->withExtras($user)),
+            $events,
             $total,
             self::PER_PAGE,
             $page,
@@ -64,13 +64,13 @@ class EventController extends Controller
     // Het lijstje van de jongerenjury.
     public function jury(): JsonResponse
     {
-        $user = auth('sanctum')->user();
         $ids = DB::table('jury_events')->pluck('event_id');
 
         $events = EventCache::whereIn('event_id', $ids)->orderBy('start_date')->get()
             ->reject(fn ($event) => $event->isOver())
-            ->values()
-            ->map(fn ($event) => $event->withExtras($user));
+            ->values();
+
+        EventCache::addExtras($events, auth('sanctum')->user());
 
         return response()->json($events);
     }
