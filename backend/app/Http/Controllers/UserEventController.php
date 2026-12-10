@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\EventCache;
 use App\Models\User;
 use App\Models\UserEvent;
 use Illuminate\Http\JsonResponse;
@@ -95,7 +96,7 @@ class UserEventController extends Controller
             ->filter(fn ($entry) => $this->isUpcoming($entry))
             ->values();
 
-        $events->each(fn ($entry) => $entry->event->withExtras($user));
+        EventCache::addExtras($events->pluck('event'), $user);
 
         return response()->json($events);
     }
@@ -113,7 +114,7 @@ class UserEventController extends Controller
             ->filter(fn ($entry) => $this->isUpcoming($entry))
             ->values();
 
-        $events->each(fn ($entry) => $entry->event->withExtras($request->user()));
+        EventCache::addExtras($events->pluck('event'), $request->user());
 
         return response()->json($events);
     }

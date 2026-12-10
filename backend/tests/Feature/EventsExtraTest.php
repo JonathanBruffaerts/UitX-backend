@@ -7,6 +7,7 @@ use Carbon\Carbon;
 use Database\Seeders\EventCacheSeeder;
 use Database\Seeders\JuryEventSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
@@ -109,4 +110,21 @@ test('events of a friend need a friendship', function () {
 
     $this->getJson("/api/friends/{$friend->id}/events")->assertOk()->assertJsonCount(1)->assertJsonPath('0.event.event_id', $eventId);
     $this->getJson("/api/friends/{$stranger->id}/events")->assertForbidden();
+});
+
+test('the extras do not cost queries per event', function () {
+    $me = User::factory()->create();
+    $friend = User::factory()->create();
+    Friendship::create(['requester_id' => $me->id, 'addressee_id' => $friend->id, 'status' => 'accepted']);
+    $friend->userEvents()->create(['event_id' => EventCache::first()->event_id, 'is_going' => true]);
+    Sanctum::actingAs($me);
+    $queries = 0;
+    DB::listen(function () use (&$queries) {
+        $queries++;
+    });
+
+    // 20 events op de pagina
+    $this->getJson('/api/events')->assertOk()->assertJsonCount(20, 'data');
+
+    expect($queries)->toBeLessThan(10);
 });
