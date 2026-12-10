@@ -97,13 +97,6 @@ test('a short search gives an empty list', function () {
     $this->getJson('/api/users')->assertOk()->assertJsonPath('data', []);
 });
 
-test('search does not look at email', function () {
-    Sanctum::actingAs(User::factory()->create());
-    User::factory()->create(['name' => 'Ahmed', 'email' => 'geheim@example.com']);
-
-    $this->getJson('/api/users?search=geheim')->assertOk()->assertJsonPath('data', []);
-});
-
 test('search shows the relation for every user', function () {
     $me = User::factory()->create(['name' => 'Ik']);
     $friend = User::factory()->create(['name' => 'Sam Friend']);

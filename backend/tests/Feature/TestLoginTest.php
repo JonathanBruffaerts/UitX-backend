@@ -6,11 +6,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 test('test login gives a token for the seed user', function () {
-    User::factory()->create(['email' => 'test@example.com']);
+    User::factory()->create(['friend_code' => 'UITX-TEST']);
 
     $token = $this->postJson('/api/login/test')->assertOk()->json('token');
 
-    $this->withToken($token)->getJson('/api/me')->assertOk()->assertJsonPath('email', 'test@example.com');
+    $this->withToken($token)->getJson('/api/me')->assertOk()->assertJsonPath('friend_code', 'UITX-TEST');
 });
 
 test('test login without seed user gives 404', function () {

@@ -8,10 +8,10 @@ use Illuminate\Http\Request;
 
 class AuthController extends Controller
 {
-    // Alleen lokaal: log in als de seed-gebruiker test@example.com.
+    // Alleen lokaal: log in als de seed-gebruiker met friend code UITX-TEST.
     public function testLogin(): JsonResponse
     {
-        $user = User::where('email', 'test@example.com')->first();
+        $user = User::where('friend_code', 'UITX-TEST')->first();
 
         if (! $user) {
             return response()->json(['message' => 'Geen testgebruiker. Doe eerst php artisan db:seed.'], 404);
@@ -44,7 +44,6 @@ class AuthController extends Controller
         $validated = $request->validate([
             'name' => ['sometimes', 'string', 'max:100'],
             'avatar_url' => ['sometimes', 'nullable', 'url', 'max:500'],
-            'language' => ['sometimes', 'string', 'in:nl,fr,en'],
             'expo_push_token' => ['sometimes', 'nullable', 'string', 'max:255'],
         ]);
 
