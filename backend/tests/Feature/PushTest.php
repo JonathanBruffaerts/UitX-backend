@@ -55,3 +55,15 @@ test('the rating push comes one day after the end, not one day after the start',
     expect(sentPushTitles())->toContain('Hoe was het?')
         ->and($entry->fresh()->review_notified_at)->not->toBeNull();
 });
+
+test('morgen is het zover only comes for an event of tomorrow', function () {
+    // nu is het 11/12 om 12u
+    goingWithToken(eventFromTo('in-2-uur', now()->addHours(2), now()->addHours(4)));
+    goingWithToken(eventFromTo('vanavond', now()->setTime(22, 0), now()->setTime(23, 0)));
+    $tomorrow = goingWithToken(eventFromTo('morgen', now()->addDay()->setTime(10, 0), now()->addDay()->setTime(12, 0)));
+
+    $this->artisan('events:send-notifications')->assertSuccessful();
+
+    expect(sentPushTitles())->toBe(['Morgen is het zover!'])
+        ->and($tomorrow->fresh()->day_before_notified_at)->not->toBeNull();
+});
