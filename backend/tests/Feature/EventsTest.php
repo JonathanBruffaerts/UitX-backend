@@ -160,6 +160,9 @@ test('categories are an OR on the eventtype term ids', function () {
 
     $this->getJson('/api/events?category=theater&city=Gent');
     expect(sentToPubliq()['q'])->toBe('terms.id:(0.55.0.0.0 OR 0.54.0.0.0) AND address.\*.addressLocality:"Gent"');
+
+    $this->getJson('/api/events?category=sport,feest');
+    expect(sentToPubliq()['q'])->toBe('terms.id:(0.59.0.0.0 OR 0.28.0.0.0 OR 1.50.0.0.0)');
 });
 
 test('search, price and free go to publiq', function () {
@@ -359,9 +362,24 @@ test('check-in keeps the row and sets going', function () {
     $this->assertDatabaseHas('user_events', ['event_id' => $eventId, 'is_going' => true, 'checked_in' => true]);
 });
 
-test('an event type outside the 8 categories becomes andere', function () {
-    $lecture = publiqEvent('lezing', ['terms' => [['id' => '0.17.0.0.0', 'label' => 'Lezing of congres', 'domain' => 'eventtype']]]);
-    Http::fake(['*' => Http::response(publiqPage([$lecture]))]);
+test('an event type outside the 13 categories becomes andere', function () {
+    $openDay = publiqEvent('opendeurdag', ['terms' => [['id' => '0.12.0.0.0', 'label' => 'Opendeurdag', 'domain' => 'eventtype']]]);
+    Http::fake(['*' => Http::response(publiqPage([$openDay]))]);
 
     expect($this->getJson('/api/events')->assertOk()->json('data.0.category'))->toBe('andere');
 });
+
+test('the 5 new event types get their own category', function (string $termId, string $category) {
+    $event = publiqEvent('nieuw', ['terms' => [['id' => $termId, 'domain' => 'eventtype']]]);
+    Http::fake(['*' => Http::response(publiqPage([$event]))]);
+
+    expect($this->getJson('/api/events')->assertOk()->json('data.0.category'))->toBe($category);
+})->with([
+    ['0.3.2.0.0', 'lezing'],
+    ['0.7.0.0.0', 'rondleiding'],
+    ['0.17.0.0.0', 'rondleiding'],
+    ['0.28.0.0.0', 'feest'],
+    ['1.50.0.0.0', 'feest'],
+    ['0.50.21.0.0', 'spel'],
+    ['0.59.0.0.0', 'sport'],
+]);
