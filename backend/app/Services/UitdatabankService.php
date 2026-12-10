@@ -109,9 +109,16 @@ class UitdatabankService
     private function startDate(array $event): ?Carbon
     {
         // single en multiple: de eerste subEvent die nog niet voorbij is. periodic: startDate. permanent: geen datum.
-        $next = collect($event['subEvent'] ?? [])
-            ->sortBy(fn ($subEvent) => strtotime($subEvent['startDate'] ?? ''))
-            ->first(fn ($subEvent) => isset($subEvent['startDate']) && Carbon::parse($subEvent['endDate'] ?? $subEvent['startDate'])->isFuture());
+        $subEvents = collect($event['subEvent'] ?? [])
+            ->filter(fn ($subEvent) => isset($subEvent['startDate']))
+            ->sortBy(fn ($subEvent) => strtotime($subEvent['startDate']));
+
+        $next = $subEvents->first(function ($subEvent) {
+            $end = $subEvent['endDate'] ?? $subEvent['startDate'];
+
+            return Carbon::parse($end)->isFuture();
+        });
+
         $date = $next['startDate'] ?? $event['startDate'] ?? null;
 
         if (! $date) {
