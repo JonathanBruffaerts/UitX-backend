@@ -22,7 +22,8 @@ class EventCache extends Model
 
     public $timestamps = false;
 
-    // Events zonder foto tonen we nergens, ook niet als ze toch in de cache staan.
+    // Events zonder foto tonen we nergens, ook niet als ze toch in de cache staan (mail van publiq: "of deze weg filteren").
+    // geldt voor ELKE query, ook find() en $userEvent->event (dan null). alles zien: withoutGlobalScopes()
     protected static function booted(): void
     {
         static::addGlobalScope('has_image', fn (Builder $query) => $query->whereNotNull('payload->image'));
@@ -40,6 +41,7 @@ class EventCache extends Model
     }
 
     // Datums met hun offset, zoals de UiTdatabank ze geeft (bv. 2026-12-05T20:00:00+01:00).
+    // nie weghalen: anders stuurt laravel UTC en de app knipt het uur uit de tekst => 1 a 2 uur fout
     protected function serializeDate(DateTimeInterface $date): string
     {
         return $date->format('Y-m-d\TH:i:sP');
