@@ -4,61 +4,12 @@ use App\Models\EventCache;
 use App\Models\User;
 use Database\Seeders\EventCacheSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
-
-// Een event zoals de Search API het geeft met embed=true.
-function publiqEvent(string $id = 'abc-123', array $extra = []): array
-{
-    return array_merge([
-        '@id' => "https://io.uitdatabank.be/events/{$id}",
-        '@type' => 'Event',
-        'name' => ['nl' => 'Echt event'],
-        'calendarType' => 'single',
-        'startDate' => '2026-12-10T20:00:00+01:00',
-        'endDate' => '2026-12-10T22:00:00+01:00',
-        'subEvent' => [
-            ['id' => 0, 'startDate' => '2026-12-10T20:00:00+01:00', 'endDate' => '2026-12-10T22:00:00+01:00', '@type' => 'Event'],
-        ],
-        'image' => 'https://images.uitdatabank.be/foto.jpeg',
-        'mediaObject' => [[
-            '@type' => 'schema:ImageObject',
-            'contentUrl' => 'https://images.uitdatabank.be/foto.jpeg',
-            'thumbnailUrl' => 'https://images.uitdatabank.be/foto.jpeg',
-            'copyrightHolder' => 'publiq',
-        ]],
-        'location' => [
-            'name' => ['nl' => 'Zaal'],
-            'address' => ['nl' => ['streetAddress' => 'Straat 1', 'postalCode' => '1000', 'addressLocality' => 'Brussel', 'addressCountry' => 'BE']],
-            'geo' => ['latitude' => 50.85, 'longitude' => 4.35],
-        ],
-        'terms' => [['id' => '0.50.4.0.0', 'label' => 'Concert', 'domain' => 'eventtype']],
-        'priceInfo' => [['category' => 'base', 'name' => ['nl' => 'Basistarief'], 'price' => 10.0, 'priceCurrency' => 'EUR']],
-    ], $extra);
-}
-
-// Een pagina zoals de Search API ze geeft.
-function publiqPage(array $events, ?int $total = null): array
-{
-    return [
-        '@context' => 'http://www.w3.org/ns/hydra/context.jsonld',
-        '@type' => 'PagedCollection',
-        'itemsPerPage' => 20,
-        'totalItems' => $total ?? count($events),
-        'member' => $events,
-    ];
-}
-
-// De laatste request naar publiq.
-function sentToPubliq(): Request
-{
-    return Http::recorded()->last()[0];
-}
 
 beforeEach(function () {
     config(['services.uitdatabank.client_id' => 'test-client-id']);

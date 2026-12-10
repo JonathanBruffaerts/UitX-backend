@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\EventCache;
-use App\Models\Friendship;
 use App\Models\User;
 use Carbon\Carbon;
 use Database\Seeders\EventCacheSeeder;
@@ -78,7 +77,7 @@ test('friends going and my status show up with a token', function () {
     $me = User::factory()->create();
     $friend = User::factory()->create(['name' => 'Ahmed', 'avatar_url' => 'a.png']);
     $stranger = User::factory()->create();
-    Friendship::create(['requester_id' => $me->id, 'addressee_id' => $friend->id, 'status' => 'accepted']);
+    befriend($me, $friend);
     $eventId = EventCache::orderBy('start_date')->first()->event_id;
     $friend->userEvents()->create(['event_id' => $eventId, 'is_going' => true]);
     $stranger->userEvents()->create(['event_id' => $eventId, 'is_going' => true]);
@@ -103,7 +102,7 @@ test('events of a friend need a friendship', function () {
     $me = User::factory()->create();
     $friend = User::factory()->create();
     $stranger = User::factory()->create();
-    Friendship::create(['requester_id' => $friend->id, 'addressee_id' => $me->id, 'status' => 'accepted']);
+    befriend($friend, $me);
     $eventId = EventCache::first()->event_id;
     $friend->userEvents()->create(['event_id' => $eventId, 'is_going' => true]);
     Sanctum::actingAs($me);
@@ -115,7 +114,7 @@ test('events of a friend need a friendship', function () {
 test('the extras do not cost queries per event', function () {
     $me = User::factory()->create();
     $friend = User::factory()->create();
-    Friendship::create(['requester_id' => $me->id, 'addressee_id' => $friend->id, 'status' => 'accepted']);
+    befriend($me, $friend);
     $friend->userEvents()->create(['event_id' => EventCache::first()->event_id, 'is_going' => true]);
     Sanctum::actingAs($me);
     $queries = 0;

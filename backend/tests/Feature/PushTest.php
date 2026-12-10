@@ -1,8 +1,5 @@
 <?php
 
-use App\Models\EventCache;
-use App\Models\User;
-use App\Models\UserEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -10,32 +7,6 @@ use Illuminate\Support\Facades\Log;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
-
-// Een event in de cache met foto, start en einde.
-function eventFromTo(string $id, Carbon $start, Carbon $end): EventCache
-{
-    return EventCache::create([
-        'event_id' => $id,
-        'title' => 'Festival',
-        'start_date' => $start,
-        'payload' => ['image' => 'https://example.com/a.jpg', 'endDate' => $end->toIso8601String()],
-        'cached_at' => now(),
-    ]);
-}
-
-// Iemand met een push-token die naar het event gaat.
-function goingWithToken(EventCache $event): UserEvent
-{
-    $user = User::factory()->create(['expo_push_token' => 'ExponentPushToken[abcdefghijklmnop]']);
-
-    return $user->userEvents()->create(['event_id' => $event->event_id, 'is_going' => true]);
-}
-
-// De titels van de pushes die naar Expo gingen.
-function sentPushTitles(): array
-{
-    return Http::recorded()->map(fn ($record) => $record[0]['title'])->all();
-}
 
 beforeEach(function () {
     Http::fake(['exp.host/*' => Http::response(['data' => ['status' => 'ok']])]);
