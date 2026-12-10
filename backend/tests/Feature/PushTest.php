@@ -6,6 +6,7 @@ use App\Models\UserEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
@@ -90,4 +91,13 @@ test('going off and on again does not send the same push twice', function () {
     $this->artisan('events:send-notifications')->assertSuccessful();
 
     expect(sentPushTitles())->toBe(['Morgen is het zover!']);
+});
+
+test('the push token is not fully in the log', function () {
+    Log::spy();
+    goingWithToken(eventFromTo('morgen', now()->addDay()->setTime(10, 0), now()->addDay()->setTime(12, 0)));
+
+    $this->artisan('events:send-notifications')->assertSuccessful();
+
+    Log::shouldHaveReceived('info')->withArgs(fn ($message, $context) => $context['to'] === 'ExponentPushToken[abcd*************');
 });
