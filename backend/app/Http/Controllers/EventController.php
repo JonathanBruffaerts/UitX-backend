@@ -149,11 +149,12 @@ class EventController extends Controller
             }
         }
 
-        // Zonder plaats zoeken we rond Brussel, behalve met region=all (heel Belgie).
+        // Zonder plaats zoeken we rond Brussel, behalve met region=all of een zoekterm (heel Belgie).
+        // zoekterm erbij: anders gaf search=Gent alleen events rond Brussel
         if ($request->filled('coordinates')) {
             $filters['coordinates'] = $request->string('coordinates')->toString();
             $filters['distance'] = rtrim($request->string('distance')->toString(), 'km').'km';
-        } elseif (! $request->filled('city') && $request->query('region') !== 'all') {
+        } elseif (! $request->filled('city') && ! $request->filled('search') && $request->query('region') !== 'all') {
             $filters += UitdatabankService::BRUSSELS;
         }
 
