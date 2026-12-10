@@ -41,7 +41,7 @@ class SendEventNotifications extends Command
             );
 
             if ($sent) {
-                $entry->update(['day_before_notified_at' => $now]);
+                UserEvent::withoutTimestamps(fn () => $entry->update(['day_before_notified_at' => $now]));
             }
         }
 
@@ -64,7 +64,7 @@ class SendEventNotifications extends Command
             );
 
             if ($sent) {
-                $entry->update(['checkin_notified_at' => $now]);
+                UserEvent::withoutTimestamps(fn () => $entry->update(['checkin_notified_at' => $now]));
             }
         }
 
@@ -89,7 +89,7 @@ class SendEventNotifications extends Command
             );
 
             if ($sent) {
-                $entry->update(['review_notified_at' => $now]);
+                UserEvent::withoutTimestamps(fn () => $entry->update(['review_notified_at' => $now]));
             }
         }
 

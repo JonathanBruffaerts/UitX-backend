@@ -67,3 +67,14 @@ test('morgen is het zover only comes for an event of tomorrow', function () {
     expect(sentPushTitles())->toBe(['Morgen is het zover!'])
         ->and($tomorrow->fresh()->day_before_notified_at)->not->toBeNull();
 });
+
+test('a push does not move the event to the top of my events', function () {
+    $entry = goingWithToken(eventFromTo('morgen', now()->addDay()->setTime(10, 0), now()->addDay()->setTime(12, 0)));
+    $before = $entry->fresh()->updated_at;
+
+    $this->travel(1)->hours();
+    $this->artisan('events:send-notifications')->assertSuccessful();
+
+    expect($entry->fresh()->day_before_notified_at)->not->toBeNull()
+        ->and($entry->fresh()->updated_at->equalTo($before))->toBeTrue();
+});
