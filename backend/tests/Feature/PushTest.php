@@ -6,6 +6,7 @@ use App\Models\UserEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
 
@@ -77,4 +78,16 @@ test('a push does not move the event to the top of my events', function () {
 
     expect($entry->fresh()->day_before_notified_at)->not->toBeNull()
         ->and($entry->fresh()->updated_at->equalTo($before))->toBeTrue();
+});
+
+test('going off and on again does not send the same push twice', function () {
+    $entry = goingWithToken(eventFromTo('morgen', now()->addDay()->setTime(10, 0), now()->addDay()->setTime(12, 0)));
+    $this->artisan('events:send-notifications')->assertSuccessful();
+    Sanctum::actingAs($entry->user);
+
+    $this->deleteJson('/api/events/morgen/going')->assertOk()->assertJsonPath('is_going', false);
+    $this->postJson('/api/events/morgen/going')->assertCreated();
+    $this->artisan('events:send-notifications')->assertSuccessful();
+
+    expect(sentPushTitles())->toBe(['Morgen is het zover!']);
 });
