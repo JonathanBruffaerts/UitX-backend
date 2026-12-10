@@ -138,7 +138,11 @@ class EventCache extends Model
 
             $event->setAttribute('category', $event->category());
             $event->setAttribute('friends_going', $friends);
-            $event->setAttribute('my_status', $mine?->is_going ? 'going' : ($mine?->is_saved ? 'saved' : null));
+            $event->setAttribute('my_status', match (true) {
+                (bool) $mine?->is_going => 'going',
+                (bool) $mine?->is_saved => 'saved',
+                default => null,
+            });
             // apart, want bewaard EN going gaf my_status "going" en dan stond het hartje leeg
             $event->setAttribute('is_saved', $mine?->is_saved ?? false);
             $event->setAttribute('is_going', $mine?->is_going ?? false);
