@@ -9,8 +9,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['user_id', 'event_id', 'is_going', 'is_saved', 'reminder_sent', 'checked_in', 'rating', 'day_before_notified_at', 'checkin_notified_at', 'review_notified_at'])]
 class UserEvent extends Model
 {
-    public const CREATED_AT = null;
-    
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
