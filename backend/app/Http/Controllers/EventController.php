@@ -111,7 +111,8 @@ class EventController extends Controller
     private function publiqFilters(Request $request): array
     {
         $filters = [];
-        $query = [];
+        // stukken van de q-parameter van publiq, op het einde aan elkaar met AND
+        $qParts = [];
 
         if ($request->filled('search')) {
             $filters['text'] = $request->string('search')->toString();
@@ -122,7 +123,8 @@ class EventController extends Controller
                 ->flatMap(fn ($category) => EventCache::CATEGORY_TERMS[$category] ?? []);
 
             if ($termIds->isNotEmpty()) {
-                $query[] = 'terms.id:('.$termIds->implode(' OR ').')';
+                // bv. terms.id:(0.50.4.0.0 OR 0.49.0.0.0)
+                $qParts[] = 'terms.id:('.$termIds->implode(' OR ').')';
             }
         }
 
@@ -133,7 +135,8 @@ class EventController extends Controller
             if (ctype_digit($city)) {
                 $filters['postalCode'] = $city;
             } else {
-                $query[] = 'address.\*.addressLocality:"'.str_replace('"', '', $city).'"';
+                // bv. address.\*.addressLocality:"Gent" (* = elke taal), aanhalingstekens eruit anders breekt de q
+                $qParts[] = 'address.\*.addressLocality:"'.str_replace('"', '', $city).'"';
             }
         }
 
@@ -160,8 +163,8 @@ class EventController extends Controller
             $filters['dateTo'] = $period[1]->toIso8601String();
         }
 
-        if ($query) {
-            $filters['q'] = implode(' AND ', $query);
+        if ($qParts) {
+            $filters['q'] = implode(' AND ', $qParts);
         }
 
         return $filters;
