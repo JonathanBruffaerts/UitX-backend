@@ -66,15 +66,17 @@ class SendEventNotifications extends Command
             }
         }
 
-        // 3. Rating: 1 dag erna (tussen 24 en 72 uur geleden begonnen)
+        // 3. Rating: 1 dag na het EINDE (tussen 24 en 72 uur geleden gedaan), anders komt ze midden in een festival
+        // het einde zit in de payload, dus da filteren we na get()
         $reviewEvents = UserEvent::query()
             ->where('is_going', true)
             ->whereNull('rating')
             ->whereNull('review_notified_at')
             ->whereHas('user', fn ($q) => $q->whereNotNull('expo_push_token'))
-            ->whereHas('event', fn ($q) => $q->whereBetween('start_date', [$now->copy()->subDays(3), $now->copy()->subDay()]))
+            ->whereHas('event', fn ($q) => $q->where('start_date', '<', $now->copy()->subDay()))
             ->with(['user', 'event'])
-            ->get();
+            ->get()
+            ->filter(fn ($entry) => $entry->event->endDate()->between($now->copy()->subDays(3), $now->copy()->subDay()));
 
         foreach ($reviewEvents as $entry) {
             $sent = $this->push->send(
