@@ -54,6 +54,11 @@ class EventCache extends Model
         'festival' => ['0.5.0.0.0'],
         'markt' => ['0.37.0.0.0'],
         'workshop' => ['0.3.1.0.0', '0.3.1.0.1'],
+        'lezing' => ['0.3.2.0.0'],
+        'rondleiding' => ['0.7.0.0.0', '0.17.0.0.0'],
+        'feest' => ['0.28.0.0.0', '1.50.0.0.0'],
+        'spel' => ['0.50.21.0.0'],
+        'sport' => ['0.59.0.0.0'],
     ];
 
     // Einde uit de UiTdatabank, of het begin als er geen einde is.
@@ -77,7 +82,7 @@ class EventCache extends Model
             && ($end === null || $end >= $from);
     }
 
-    // Categorie uit de eventtype-term van de UiTdatabank. Andere types (lezing, sport, ...) worden "andere".
+    // Categorie uit de eventtype-term van de UiTdatabank. Andere types (opendeurdag, beurs, ...) worden "andere".
     public function category(): string
     {
         $termIds = collect($this->payload['terms'] ?? [])->where('domain', 'eventtype')->pluck('id');

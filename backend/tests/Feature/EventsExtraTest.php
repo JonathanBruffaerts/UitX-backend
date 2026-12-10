@@ -33,6 +33,15 @@ test('filters by category, free and price', function () {
     $this->getJson('/api/events?city=Elsene&search=Foto')->assertJsonPath('total', 0);
 });
 
+test('a new category also filters in the cache', function () {
+    $event = EventCache::orderBy('start_date')->first();
+    $event->update(['payload' => [...$event->payload, 'terms' => [['id' => '0.59.0.0.0', 'domain' => 'eventtype']]]]);
+
+    $this->getJson('/api/events?category=sport')->assertJsonPath('total', 1)
+        ->assertJsonPath('data.0.event_id', $event->event_id)
+        ->assertJsonPath('data.0.category', 'sport');
+});
+
 test('filters by when', function () {
     $this->getJson('/api/events?when=today')->assertOk()->assertJsonCount(2, 'data');
     $this->getJson('/api/events?when=tomorrow')->assertOk()->assertJsonCount(2, 'data');
