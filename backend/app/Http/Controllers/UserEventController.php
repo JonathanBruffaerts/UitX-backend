@@ -54,10 +54,7 @@ class UserEventController extends Controller
 
     public function checkIn(Request $request, string $eventId): JsonResponse
     {
-        $entry = UserEvent::query()->firstOrNew([
-            'user_id' => $request->user()->getKey(),
-            'event_id' => $eventId,
-        ]);
+        $entry = $request->user()->userEvents()->firstOrNew(['event_id' => $eventId]);
 
         // Wie incheckt, gaat ook naar het event. Zo blijft de rij bestaan.
         $entry->is_going = true;
@@ -73,10 +70,7 @@ class UserEventController extends Controller
             'rating' => ['required', 'integer', 'min:0', 'max:5'],
         ]);
 
-        $entry = UserEvent::query()->firstOrNew([
-            'user_id' => $request->user()->getKey(),
-            'event_id' => $eventId,
-        ]);
+        $entry = $request->user()->userEvents()->firstOrNew(['event_id' => $eventId]);
 
         $entry->rating = $validated['rating'];
         $entry->save();
@@ -127,10 +121,7 @@ class UserEventController extends Controller
 
     private function updateState(Request $request, string $eventId, string $column, bool $value): UserEvent
     {
-        $entry = UserEvent::query()->firstOrNew([
-            'user_id' => $request->user()->getKey(),
-            'event_id' => $eventId,
-        ]);
+        $entry = $request->user()->userEvents()->firstOrNew(['event_id' => $eventId]);
 
         // $column is "is_going" of "is_saved"
         $entry->{$column} = $value;
