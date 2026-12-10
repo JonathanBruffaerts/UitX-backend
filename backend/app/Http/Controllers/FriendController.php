@@ -52,7 +52,7 @@ class FriendController extends Controller
         return response()->json($friendships);
     }
 
-    public function request(Request $request, User $user, ExpoPushService $push): JsonResponse
+    public function sendRequest(Request $request, User $user, ExpoPushService $push): JsonResponse
     {
         $requesterId = $request->user()->getKey();
 
