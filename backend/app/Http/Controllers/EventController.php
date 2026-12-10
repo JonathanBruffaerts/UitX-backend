@@ -75,12 +75,15 @@ class EventController extends Controller
         return response()->json($events);
     }
 
-    // Uit de cache. Staat het event er niet in, dan halen we het bij publiq.
+    // Uit events_cache. Staat het event er niet in, dan halen we het bij publiq en bewaren het in events_cache.
     // Zelfde vorm als een event in de lijsten (met payload), zodat de app overal toEvent() kan gebruiken.
     public function show(string $eventId): JsonResponse
     {
-        $event = EventCache::find($eventId)
-            ?? ($this->uitdatabank->hasClientId() ? $this->uitdatabank->find($eventId) : null);
+        $event = EventCache::find($eventId);
+
+        if (! $event && $this->uitdatabank->hasClientId()) {
+            $event = $this->uitdatabank->find($eventId);
+        }
 
         if (! $event) {
             return response()->json(['message' => 'Event niet gevonden.'], 404);
