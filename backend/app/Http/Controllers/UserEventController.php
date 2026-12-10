@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\EventCache;
 use App\Models\User;
 use App\Models\UserEvent;
 use Illuminate\Http\JsonResponse;
@@ -12,6 +13,8 @@ class UserEventController extends Controller
     public function index(Request $request): JsonResponse
     {
         $events = $request->user()->userEvents()
+            // closure laten staan: zonder haakjes wordt het "user_id = ik AND going OR saved"
+            // en dan krijgt ge de bewaarde events van alle users
             ->where(function ($query) {
                 $query->where('is_going', true)
                     ->orWhere('is_saved', true);
@@ -53,12 +56,9 @@ class UserEventController extends Controller
 
     public function checkIn(Request $request, string $eventId): JsonResponse
     {
-        $entry = UserEvent::query()->firstOrNew([
-            'user_id' => $request->user()->getKey(),
-            'event_id' => $eventId,
-        ]);
+        $entry = $request->user()->userEvents()->firstOrNew(['event_id' => $eventId]);
 
-        // Wie incheckt, gaat ook naar het event. Zo blijft de rij bestaan.
+        // Wie incheckt, gaat ook naar het event (is_going). Zo zien je vrienden het.
         $entry->is_going = true;
         $entry->checked_in = true;
         $entry->save();
@@ -72,10 +72,7 @@ class UserEventController extends Controller
             'rating' => ['required', 'integer', 'min:0', 'max:5'],
         ]);
 
-        $entry = UserEvent::query()->firstOrNew([
-            'user_id' => $request->user()->getKey(),
-            'event_id' => $eventId,
-        ]);
+        $entry = $request->user()->userEvents()->firstOrNew(['event_id' => $eventId]);
 
         $entry->rating = $validated['rating'];
         $entry->save();
@@ -93,9 +90,10 @@ class UserEventController extends Controller
             ->with(['user:id,name,avatar_url', 'event'])
             ->get()
             ->filter(fn ($entry) => $this->isUpcoming($entry))
+            // ->values() laten staan, na filter() zijn er gaten in de nummers en dan wordt het een object en crasht de app
             ->values();
 
-        $events->each(fn ($entry) => $entry->event->withExtras($user));
+        EventCache::addExtras($events->pluck('event'), $user);
 
         return response()->json($events);
     }
@@ -111,9 +109,10 @@ class UserEventController extends Controller
             ->with('event')
             ->get()
             ->filter(fn ($entry) => $this->isUpcoming($entry))
+            // ->values() laten staan, zie friendsEvents()
             ->values();
 
-        $events->each(fn ($entry) => $entry->event->withExtras($request->user()));
+        EventCache::addExtras($events->pluck('event'), $request->user());
 
         return response()->json($events);
     }
@@ -126,21 +125,13 @@ class UserEventController extends Controller
 
     private function updateState(Request $request, string $eventId, string $column, bool $value): UserEvent
     {
-        $entry = UserEvent::query()->firstOrNew([
-            'user_id' => $request->user()->getKey(),
-            'event_id' => $eventId,
-        ]);
+        $entry = $request->user()->userEvents()->firstOrNew(['event_id' => $eventId]);
 
+        // $column is "is_going" of "is_saved"
         $entry->{$column} = $value;
 
-        if (! $entry->is_going && ! $entry->is_saved) {
-            if ($entry->exists) {
-                $entry->delete();
-            }
-
-            return $entry;
-        }
-
+        // de rij nooit wissen, ook niet als going en saved allebei uit staan:
+        // anders zijn check-in, rating en de *_notified_at weg en komt dezelfde push opnieuw
         $entry->save();
 
         return $entry->load('event');

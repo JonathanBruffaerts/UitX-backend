@@ -27,27 +27,39 @@ class EventController extends Controller
             'date_from' => ['nullable', 'required_if:when,date', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
             'price_max' => ['nullable', 'numeric', 'min:0'],
+            // altijd tekst: ?when[]=x is een array en dat gaf een 500
+            'search' => ['nullable', 'string'],
+            'category' => ['nullable', 'string'],
+            'city' => ['nullable', 'string'],
+            'when' => ['nullable', 'string'],
+            'region' => ['nullable', 'string'],
         ]);
 
         $page = max(1, (int) $request->query('page', 1));
         $found = $this->searchAtPubliq($request, $page);
 
         if ($found) {
+            // search() heeft de events al in events_cache gestoken, hier halen we ze terug op
+            // whereIn geeft ze nie in de volgorde van publiq, dus sortBy zet ze terug
+            // values(): opnieuw nummeren vanaf 0, anders wordt de lijst in JSON een object
             $events = EventCache::whereIn('event_id', $found['ids'])->get()
                 ->sortBy(fn ($event) => array_search($event->event_id, $found['ids']))
                 ->values();
             // Publiq geeft maximaal 10.000 resultaten (start mag niet hoger).
             $total = min($found['total'], 10000);
         } else {
+            // geen client id of publiq faalt: zoeken in onze tabel events_cache
             $all = $this->searchInCache($request);
             $events = $all->forPage($page, self::PER_PAGE)->values();
             $total = $all->count();
         }
 
-        $user = auth('sanctum')->user();
+        // publieke route, dus $request->user() is hier altijd null (standaard guard = web)
+        // auth('sanctum') leest de token zelf: met token kennen we de user (my_status, friends_going), zonder => null
+        EventCache::addExtras($events, auth('sanctum')->user());
 
         return response()->json(new LengthAwarePaginator(
-            $events->map(fn ($event) => $event->withExtras($user)),
+            $events,
             $total,
             self::PER_PAGE,
             $page,
@@ -58,23 +70,27 @@ class EventController extends Controller
     // Het lijstje van de jongerenjury.
     public function jury(): JsonResponse
     {
-        $user = auth('sanctum')->user();
         $ids = DB::table('jury_events')->pluck('event_id');
 
         $events = EventCache::whereIn('event_id', $ids)->orderBy('start_date')->get()
             ->reject(fn ($event) => $event->isOver())
-            ->values()
-            ->map(fn ($event) => $event->withExtras($user));
+            ->values();
+
+        // auth('sanctum') ipv $request->user(): zie index()
+        EventCache::addExtras($events, auth('sanctum')->user());
 
         return response()->json($events);
     }
 
-    // Uit de cache. Staat het event er niet in, dan halen we het bij publiq.
+    // Uit events_cache. Staat het event er niet in, dan halen we het bij publiq en bewaren het in events_cache.
     // Zelfde vorm als een event in de lijsten (met payload), zodat de app overal toEvent() kan gebruiken.
     public function show(string $eventId): JsonResponse
     {
-        $event = EventCache::find($eventId)
-            ?? ($this->uitdatabank->hasClientId() ? $this->uitdatabank->find($eventId) : null);
+        $event = EventCache::find($eventId);
+
+        if (! $event && $this->uitdatabank->hasClientId()) {
+            $event = $this->uitdatabank->find($eventId);
+        }
 
         if (! $event) {
             return response()->json(['message' => 'Event niet gevonden.'], 404);
@@ -83,8 +99,10 @@ class EventController extends Controller
         return response()->json($event->withExtras(auth('sanctum')->user()));
     }
 
-    // Live zoeken bij publiq. De id's blijven 10 minuten bewaard per vraag, zodat dezelfde vraag niet opnieuw naar publiq gaat.
-    // Null zonder client id of als publiq faalt: dan zoeken we in de cache.
+    // Live zoeken bij publiq. "cache" is hier 2 dingen, nie verwarren:
+    // - de zoekcache van Laravel (Cache::remember, tabel cache): per vraag de id's, 10 minuten, zo gaat dezelfde vraag nie opnieuw naar publiq
+    // - de tabel events_cache: de events zelf, die vult search()
+    // Null zonder client id of als publiq faalt: dan zoeken we in events_cache.
     private function searchAtPubliq(Request $request, int $page): ?array
     {
         if (! $this->uitdatabank->hasClientId()) {
@@ -102,7 +120,8 @@ class EventController extends Controller
     private function publiqFilters(Request $request): array
     {
         $filters = [];
-        $query = [];
+        // stukken van de q-parameter van publiq, op het einde aan elkaar met AND
+        $qParts = [];
 
         if ($request->filled('search')) {
             $filters['text'] = $request->string('search')->toString();
@@ -113,7 +132,8 @@ class EventController extends Controller
                 ->flatMap(fn ($category) => EventCache::CATEGORY_TERMS[$category] ?? []);
 
             if ($termIds->isNotEmpty()) {
-                $query[] = 'terms.id:('.$termIds->implode(' OR ').')';
+                // bv. terms.id:(0.50.4.0.0 OR 0.49.0.0.0)
+                $qParts[] = 'terms.id:('.$termIds->implode(' OR ').')';
             }
         }
 
@@ -124,7 +144,8 @@ class EventController extends Controller
             if (ctype_digit($city)) {
                 $filters['postalCode'] = $city;
             } else {
-                $query[] = 'address.\*.addressLocality:"'.str_replace('"', '', $city).'"';
+                // bv. address.\*.addressLocality:"Gent" (* = elke taal), aanhalingstekens eruit anders breekt de q
+                $qParts[] = 'address.\*.addressLocality:"'.str_replace('"', '', $city).'"';
             }
         }
 
@@ -151,29 +172,35 @@ class EventController extends Controller
             $filters['dateTo'] = $period[1]->toIso8601String();
         }
 
-        if ($query) {
-            $filters['q'] = implode(' AND ', $query);
+        if ($qParts) {
+            $filters['q'] = implode(' AND ', $qParts);
         }
 
         return $filters;
     }
 
-    // Terugval zonder publiq: dezelfde filters op de events in de cache.
+    // Terugval zonder publiq, op de tabel events_cache. Nie helemaal dezelfde filters als bij publiq:
+    // geen standaardregio Brussel, geen minAge, search zoekt alleen in titel en stad, volgorde op start_date.
+    // city en title zijn kolommen => in SQL. categorie, datum, prijs en afstand zitten in de payload => na get() in PHP
     private function searchInCache(Request $request): Collection
     {
-        $events = EventCache::query()
-            // like: hoofdletters maken niet uit ("gent" vindt "Gent").
-            ->when($request->filled('city'), fn ($query) => $query->where('city', 'like', $request->string('city')->toString()))
-            ->when($request->filled('search'), function ($query) use ($request) {
-                $search = '%'.$request->string('search')->toString().'%';
-                $query->where(fn ($query) => $query->where('title', 'like', $search)->orWhere('city', 'like', $search));
-            })
-            ->orderBy('start_date')
-            ->get()
-            ->reject(fn ($event) => $event->isOver());
+        $query = EventCache::query();
+
+        // like: hoofdletters maken niet uit ("gent" vindt "Gent").
+        if ($request->filled('city')) {
+            $query->where('city', 'like', $request->query('city'));
+        }
+
+        if ($request->filled('search')) {
+            $search = '%'.$request->query('search').'%';
+            // tussen haakjes: city AND (title OR city), zonder haakjes negeert de OR de stadfilter
+            $query->where(fn ($inner) => $inner->where('title', 'like', $search)->orWhere('city', 'like', $search));
+        }
+
+        $events = $query->orderBy('start_date')->get()->reject(fn ($event) => $event->isOver());
 
         if ($request->filled('category')) {
-            $categories = explode(',', $request->string('category')->toString());
+            $categories = explode(',', $request->query('category'));
             $events = $events->filter(fn ($event) => in_array($event->category(), $categories));
         }
 
@@ -188,15 +215,30 @@ class EventController extends Controller
         }
 
         if ($request->filled('price_max')) {
-            $events = $events->filter(fn ($event) => $event->minPrice() !== null && $event->minPrice() <= (float) $request->query('price_max'));
+            $maxPrice = (float) $request->query('price_max');
+
+            // zonder prijs valt een event weg bij een prijsfilter
+            $events = $events->filter(function ($event) use ($maxPrice) {
+                $price = $event->minPrice();
+
+                return $price !== null && $price <= $maxPrice;
+            });
         }
 
         if ($request->filled('coordinates')) {
-            [$latitude, $longitude] = array_map('floatval', explode(',', $request->string('coordinates')->toString()));
-            $distance = (float) rtrim($request->string('distance')->toString(), 'km');
+            $point = explode(',', $request->query('coordinates'));
+            $latitude = (float) $point[0];
+            $longitude = (float) $point[1];
+            // de regex in index() laat alleen "10" of "10km" toe
+            $maxDistance = (float) str_replace('km', '', $request->query('distance'));
 
-            $events = $events->filter(fn ($event) => $event->latitude !== null
-                && $this->distanceInKm($latitude, $longitude, (float) $event->latitude, (float) $event->longitude) <= $distance);
+            $events = $events->filter(function ($event) use ($latitude, $longitude, $maxDistance) {
+                if ($event->latitude === null) {
+                    return false;
+                }
+
+                return $this->distanceInKm($latitude, $longitude, (float) $event->latitude, (float) $event->longitude) <= $maxDistance;
+            });
         }
 
         return $events->values();

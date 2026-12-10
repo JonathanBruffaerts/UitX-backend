@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 #[Fillable(['event_id', 'title', 'location_name', 'address', 'city', 'start_date', 'latitude', 'longitude', 'payload', 'cached_at'])]
 class EventCache extends Model
@@ -21,7 +22,8 @@ class EventCache extends Model
 
     public $timestamps = false;
 
-    // Events zonder foto tonen we nergens, ook niet als ze toch in de cache staan.
+    // Events zonder foto tonen we nergens, ook niet als ze toch in de cache staan (mail van publiq: "of deze weg filteren").
+    // geldt voor ELKE query, ook find() en $userEvent->event (dan null). alles zien: withoutGlobalScopes()
     protected static function booted(): void
     {
         static::addGlobalScope('has_image', fn (Builder $query) => $query->whereNotNull('payload->image'));
@@ -39,6 +41,7 @@ class EventCache extends Model
     }
 
     // Datums met hun offset, zoals de UiTdatabank ze geeft (bv. 2026-12-05T20:00:00+01:00).
+    // nie weghalen: anders stuurt laravel UTC en de app knipt het uur uit de tekst => 1 a 2 uur fout
     protected function serializeDate(DateTimeInterface $date): string
     {
         return $date->format('Y-m-d\TH:i:sP');
@@ -107,23 +110,44 @@ class EventCache extends Model
     // Voegt category, friends_going en my_status toe voor de app.
     public function withExtras(?User $user): static
     {
+        static::addExtras(collect([$this]), $user);
+
+        return $this;
+    }
+
+    // Hetzelfde voor een hele lijst events tegelijk: een paar queries voor de hele lijst
+    // ipv 3 queries per event (dat was de N+1, 62 queries voor 1 pagina)
+    public static function addExtras(Collection $events, ?User $user): void
+    {
+        $eventIds = $events->pluck('event_id');
         $friendIds = $user?->friendIds() ?? collect();
 
-        $friends = UserEvent::query()
-            ->where('event_id', $this->event_id)
+        $friendsGoing = UserEvent::query()
+            ->whereIn('event_id', $eventIds)
             ->where('is_going', true)
             ->whereIn('user_id', $friendIds)
             ->with('user:id,name,avatar_url')
             ->get()
-            ->map(fn ($entry) => ['id' => $entry->user->id, 'name' => $entry->user->name, 'avatar' => $entry->user->avatar_url])
-            ->values();
+            ->groupBy('event_id');
 
-        $mine = $user ? UserEvent::where('user_id', $user->id)->where('event_id', $this->event_id)->first() : null;
+        $myEntries = $user ? $user->userEvents()->whereIn('event_id', $eventIds)->get()->keyBy('event_id') : collect();
 
-        $this->setAttribute('category', $this->category());
-        $this->setAttribute('friends_going', $friends);
-        $this->setAttribute('my_status', $mine?->is_going ? 'going' : ($mine?->is_saved ? 'saved' : null));
+        foreach ($events as $event) {
+            $friends = collect($friendsGoing->get($event->event_id))
+                ->map(fn ($entry) => ['id' => $entry->user->id, 'name' => $entry->user->name, 'avatar' => $entry->user->avatar_url])
+                ->values();
+            $mine = $myEntries->get($event->event_id);
 
-        return $this;
+            $event->setAttribute('category', $event->category());
+            $event->setAttribute('friends_going', $friends);
+            $event->setAttribute('my_status', match (true) {
+                (bool) $mine?->is_going => 'going',
+                (bool) $mine?->is_saved => 'saved',
+                default => null,
+            });
+            // apart, want bewaard EN going gaf my_status "going" en dan stond het hartje leeg
+            $event->setAttribute('is_saved', $mine?->is_saved ?? false);
+            $event->setAttribute('is_going', $mine?->is_going ?? false);
+        }
     }
 }
