@@ -11,9 +11,10 @@ if (app()->environment(['local', 'testing'])) {
     Route::post('/login/test', [AuthController::class, 'testLogin'])->name('login.test');
 }
 
-// Events (publiek)
+// Events (publiek). Met een token geeft de controller ook my_status en friends_going.
 Route::get('/events', [EventController::class, 'index'])->name('events.index');
-Route::get('/events/jury', [EventController::class, 'jury'])->name('events.jury');
+// eerst jury dan {eventId}, anders denkt laravel da "jury" een id is (de eerste route die past wint)
+Route::get('/events/jury',[EventController::class, 'jury'])->name('events.jury');
 Route::get('/events/{eventId}', [EventController::class, 'show'])->name('events.show');
 
 // Beveiligde routes (Sanctum token vereist)

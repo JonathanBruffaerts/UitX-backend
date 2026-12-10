@@ -13,6 +13,8 @@ class UserEventController extends Controller
     public function index(Request $request): JsonResponse
     {
         $events = $request->user()->userEvents()
+            // closure laten staan: zonder haakjes wordt het "user_id = ik AND going OR saved"
+            // en dan krijgt ge de bewaarde events van alle users
             ->where(function ($query) {
                 $query->where('is_going', true)
                     ->orWhere('is_saved', true);
@@ -56,7 +58,7 @@ class UserEventController extends Controller
     {
         $entry = $request->user()->userEvents()->firstOrNew(['event_id' => $eventId]);
 
-        // Wie incheckt, gaat ook naar het event. Zo blijft de rij bestaan.
+        // Wie incheckt, gaat ook naar het event (is_going). Zo zien je vrienden het.
         $entry->is_going = true;
         $entry->checked_in = true;
         $entry->save();
@@ -88,6 +90,7 @@ class UserEventController extends Controller
             ->with(['user:id,name,avatar_url', 'event'])
             ->get()
             ->filter(fn ($entry) => $this->isUpcoming($entry))
+            // ->values() laten staan, na filter() zijn er gaten in de nummers en dan wordt het een object en crasht de app
             ->values();
 
         EventCache::addExtras($events->pluck('event'), $user);
@@ -106,6 +109,7 @@ class UserEventController extends Controller
             ->with('event')
             ->get()
             ->filter(fn ($entry) => $this->isUpcoming($entry))
+            // ->values() laten staan, zie friendsEvents()
             ->values();
 
         EventCache::addExtras($events->pluck('event'), $request->user());

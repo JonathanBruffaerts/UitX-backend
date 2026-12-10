@@ -39,17 +39,23 @@ class EventController extends Controller
         $found = $this->searchAtPubliq($request, $page);
 
         if ($found) {
+            // search() heeft de events al in events_cache gestoken, hier halen we ze terug op
+            // whereIn geeft ze nie in de volgorde van publiq, dus sortBy zet ze terug
+            // values(): opnieuw nummeren vanaf 0, anders wordt de lijst in JSON een object
             $events = EventCache::whereIn('event_id', $found['ids'])->get()
                 ->sortBy(fn ($event) => array_search($event->event_id, $found['ids']))
                 ->values();
             // Publiq geeft maximaal 10.000 resultaten (start mag niet hoger).
             $total = min($found['total'], 10000);
         } else {
+            // geen client id of publiq faalt: zoeken in onze tabel events_cache
             $all = $this->searchInCache($request);
             $events = $all->forPage($page, self::PER_PAGE)->values();
             $total = $all->count();
         }
 
+        // publieke route, dus $request->user() is hier altijd null (standaard guard = web)
+        // auth('sanctum') leest de token zelf: met token kennen we de user (my_status, friends_going), zonder => null
         EventCache::addExtras($events, auth('sanctum')->user());
 
         return response()->json(new LengthAwarePaginator(
@@ -70,6 +76,7 @@ class EventController extends Controller
             ->reject(fn ($event) => $event->isOver())
             ->values();
 
+        // auth('sanctum') ipv $request->user(): zie index()
         EventCache::addExtras($events, auth('sanctum')->user());
 
         return response()->json($events);
@@ -92,8 +99,10 @@ class EventController extends Controller
         return response()->json($event->withExtras(auth('sanctum')->user()));
     }
 
-    // Live zoeken bij publiq. De id's blijven 10 minuten bewaard per vraag, zodat dezelfde vraag niet opnieuw naar publiq gaat.
-    // Null zonder client id of als publiq faalt: dan zoeken we in de cache.
+    // Live zoeken bij publiq. "cache" is hier 2 dingen, nie verwarren:
+    // - de zoekcache van Laravel (Cache::remember, tabel cache): per vraag de id's, 10 minuten, zo gaat dezelfde vraag nie opnieuw naar publiq
+    // - de tabel events_cache: de events zelf, die vult search()
+    // Null zonder client id of als publiq faalt: dan zoeken we in events_cache.
     private function searchAtPubliq(Request $request, int $page): ?array
     {
         if (! $this->uitdatabank->hasClientId()) {
