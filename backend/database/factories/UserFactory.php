@@ -27,7 +27,6 @@ class UserFactory extends Factory
             'name' => fake()->name(),
             'password_hash' => static::$password ??= Hash::make('password'),
             'avatar_url' => null,
-            'language' => fake()->randomElement(['nl', 'fr', 'en']),
         ];
     }
 
