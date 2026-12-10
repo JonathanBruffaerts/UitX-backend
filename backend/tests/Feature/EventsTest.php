@@ -7,6 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
@@ -223,6 +224,10 @@ test('when publiq fails the events come from the cache', function () {
     $this->seed(EventCacheSeeder::class);
 
     $this->getJson('/api/events')->assertOk()->assertJsonPath('total', 23);
+});
+
+test('events_cache has an index on start_date, so sqlite does not need a temp file to sort', function () {
+    expect(Schema::hasIndex('events_cache', ['start_date']))->toBeTrue();
 });
 
 test('events without a photo from publiq are not stored or shown', function () {
