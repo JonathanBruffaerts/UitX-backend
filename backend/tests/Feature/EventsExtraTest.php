@@ -128,3 +128,20 @@ test('the extras do not cost queries per event', function () {
 
     expect($queries)->toBeLessThan(10);
 });
+
+test('saved and going gives is_saved and is_going next to my_status', function () {
+    $me = User::factory()->create();
+    $eventId = EventCache::orderBy('start_date')->first()->event_id;
+    $me->userEvents()->create(['event_id' => $eventId, 'is_saved' => true, 'is_going' => true]);
+    Sanctum::actingAs($me);
+
+    $this->getJson("/api/events/{$eventId}")->assertOk()
+        ->assertJsonPath('my_status', 'going')
+        ->assertJsonPath('is_saved', true)
+        ->assertJsonPath('is_going', true);
+    $this->getJson('/api/events')->assertJsonPath('data.0.is_saved', true);
+});
+
+test('without a token is_saved and is_going are false', function () {
+    $this->getJson('/api/events')->assertJsonPath('data.0.is_saved', false)->assertJsonPath('data.0.is_going', false);
+});
