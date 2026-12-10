@@ -400,3 +400,16 @@ test('a filter as an array gives 422, not 500', function (string $param) {
 
     $this->getJson("/api/events?{$param}[]=x")->assertUnprocessable()->assertJsonValidationErrors($param);
 })->with(['search', 'category', 'city', 'when', 'region', 'coordinates', 'distance', 'price_max', 'date_from']);
+
+test('not going anymore keeps the check-in and the rating', function () {
+    $this->seed(EventCacheSeeder::class);
+    Sanctum::actingAs(User::factory()->create());
+    $eventId = EventCache::first()->event_id;
+    $this->postJson("/api/events/{$eventId}/check-in")->assertOk();
+    $this->postJson("/api/events/{$eventId}/rate", ['rating' => 4])->assertOk();
+
+    $this->deleteJson("/api/events/{$eventId}/going")->assertOk();
+
+    $this->assertDatabaseHas('user_events', ['event_id' => $eventId, 'is_going' => false, 'checked_in' => true, 'rating' => 4]);
+    $this->getJson("/api/events/{$eventId}")->assertJsonPath('my_status', null);
+});
