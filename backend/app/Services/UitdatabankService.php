@@ -108,9 +108,11 @@ class UitdatabankService
     }
 
     // De eerstvolgende datum van het event, in Europe/Brussels (publiq geeft soms +00:00).
-    private function startDate(array $event): ?Carbon
+    // public want events:refresh-dates rekent er elke dag opnieuw mee
+    public function startDate(array $event): ?Carbon
     {
-        // single en multiple: de eerste subEvent die nog niet voorbij is. periodic: startDate. permanent: geen datum.
+        // single en multiple: de eerste subEvent die nog niet voorbij is, of de laatste als alles voorbij is.
+        // periodic: startDate. permanent: geen datum.
         $subEvents = collect($event['subEvent'] ?? [])
             ->filter(fn ($subEvent) => isset($subEvent['startDate']))
             ->sortBy(fn ($subEvent) => strtotime($subEvent['startDate']));
@@ -121,15 +123,17 @@ class UitdatabankService
             return Carbon::parse($end)->isFuture();
         });
 
-        $date = $next['startDate'] ?? $event['startDate'] ?? null;
+        $current = $next ?? $subEvents->last() ?? $event;
 
-        if (! $date) {
+        if (! isset($current['startDate'])) {
             return null;
         }
 
-        $start = Carbon::parse($date)->setTimezone(config('app.timezone'));
+        $start = Carbon::parse($current['startDate'])->setTimezone(config('app.timezone'));
+        $isOver = Carbon::parse($current['endDate'] ?? $current['startDate'])->isPast();
 
         // Al bezig sinds een vorige dag: vandaag, op het uur van de start.
-        return $start->isBefore(today()) ? today()->setTimeFrom($start) : $start;
+        // nie als het al gedaan is, anders staat een oud event elke dag op vandaag
+        return $start->isBefore(today()) && ! $isOver ? today()->setTimeFrom($start) : $start;
     }
 }
