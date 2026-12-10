@@ -164,22 +164,28 @@ class EventController extends Controller
         return $filters;
     }
 
-    // Terugval zonder publiq: dezelfde filters op de events in de cache.
+    // Terugval zonder publiq, op de tabel events_cache. Nie helemaal dezelfde filters als bij publiq:
+    // geen standaardregio Brussel, geen minAge, search zoekt alleen in titel en stad, volgorde op start_date.
+    // city en title zijn kolommen => in SQL. categorie, datum, prijs en afstand zitten in de payload => na get() in PHP
     private function searchInCache(Request $request): Collection
     {
-        $events = EventCache::query()
-            // like: hoofdletters maken niet uit ("gent" vindt "Gent").
-            ->when($request->filled('city'), fn ($query) => $query->where('city', 'like', $request->string('city')->toString()))
-            ->when($request->filled('search'), function ($query) use ($request) {
-                $search = '%'.$request->string('search')->toString().'%';
-                $query->where(fn ($query) => $query->where('title', 'like', $search)->orWhere('city', 'like', $search));
-            })
-            ->orderBy('start_date')
-            ->get()
-            ->reject(fn ($event) => $event->isOver());
+        $query = EventCache::query();
+
+        // like: hoofdletters maken niet uit ("gent" vindt "Gent").
+        if ($request->filled('city')) {
+            $query->where('city', 'like', $request->query('city'));
+        }
+
+        if ($request->filled('search')) {
+            $search = '%'.$request->query('search').'%';
+            // tussen haakjes: city AND (title OR city), zonder haakjes negeert de OR de stadfilter
+            $query->where(fn ($inner) => $inner->where('title', 'like', $search)->orWhere('city', 'like', $search));
+        }
+
+        $events = $query->orderBy('start_date')->get()->reject(fn ($event) => $event->isOver());
 
         if ($request->filled('category')) {
-            $categories = explode(',', $request->string('category')->toString());
+            $categories = explode(',', $request->query('category'));
             $events = $events->filter(fn ($event) => in_array($event->category(), $categories));
         }
 
@@ -194,15 +200,30 @@ class EventController extends Controller
         }
 
         if ($request->filled('price_max')) {
-            $events = $events->filter(fn ($event) => $event->minPrice() !== null && $event->minPrice() <= (float) $request->query('price_max'));
+            $maxPrice = (float) $request->query('price_max');
+
+            // zonder prijs valt een event weg bij een prijsfilter
+            $events = $events->filter(function ($event) use ($maxPrice) {
+                $price = $event->minPrice();
+
+                return $price !== null && $price <= $maxPrice;
+            });
         }
 
         if ($request->filled('coordinates')) {
-            [$latitude, $longitude] = array_map('floatval', explode(',', $request->string('coordinates')->toString()));
-            $distance = (float) rtrim($request->string('distance')->toString(), 'km');
+            $point = explode(',', $request->query('coordinates'));
+            $latitude = (float) $point[0];
+            $longitude = (float) $point[1];
+            // de regex in index() laat alleen "10" of "10km" toe
+            $maxDistance = (float) str_replace('km', '', $request->query('distance'));
 
-            $events = $events->filter(fn ($event) => $event->latitude !== null
-                && $this->distanceInKm($latitude, $longitude, (float) $event->latitude, (float) $event->longitude) <= $distance);
+            $events = $events->filter(function ($event) use ($latitude, $longitude, $maxDistance) {
+                if ($event->latitude === null) {
+                    return false;
+                }
+
+                return $this->distanceInKm($latitude, $longitude, (float) $event->latitude, (float) $event->longitude) <= $maxDistance;
+            });
         }
 
         return $events->values();
