@@ -95,7 +95,7 @@ test('friends going and my status show up with a token', function () {
 test('the jury list is public', function () {
     $this->seed(JuryEventSeeder::class);
 
-    $this->getJson('/api/events/jury')->assertOk()->assertJsonCount(5)->assertJsonStructure([['event_id', 'category']]);
+    $this->getJson('/api/events/jury')->assertOk()->assertJsonCount(5)->assertJsonStructure(['*' => ['event_id', 'category']]);
 });
 
 test('events of a friend need a friendship', function () {
