@@ -21,12 +21,14 @@ class SendEventNotifications extends Command
     {
         $now = now();
 
-        // 1. Herinnering: 1 dag op voorhand (start tussen nu en over 24 uur)
+        // 1. Herinnering: 1 dag op voorhand (start binnen 24 uur en echt morgen)
+        // zonder whereDate kreeg ge "morgen is het zover" voor iets da binnen 2 uur begint
+        $tomorrow = $now->copy()->addDay();
         $dayBeforeEvents = UserEvent::query()
             ->where('is_going', true)
             ->whereNull('day_before_notified_at')
             ->whereHas('user', fn ($q) => $q->whereNotNull('expo_push_token'))
-            ->whereHas('event', fn ($q) => $q->whereBetween('start_date', [$now, $now->copy()->addDay()]))
+            ->whereHas('event', fn ($q) => $q->whereBetween('start_date', [$now, $tomorrow])->whereDate('start_date', $tomorrow))
             ->with(['user', 'event'])
             ->get();
 
