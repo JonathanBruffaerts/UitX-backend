@@ -23,7 +23,6 @@ class DatabaseSeeder extends Seeder
 
         $me = User::factory()->create([
             'name' => 'Test User',
-            'email' => 'test@example.com',
             'friend_code' => 'UITX-TEST',
         ]);
 
@@ -31,7 +30,6 @@ class DatabaseSeeder extends Seeder
         foreach (['Ahmed', 'Momo', 'Abdoul', 'Ibrahim', 'Fatima', 'Souhaila', 'Amira', 'Hamza'] as $index => $name) {
             $friends[$name] = User::factory()->create([
                 'name' => $name,
-                'email' => strtolower($name).'@example.com',
                 'avatar_url' => 'https://i.pravatar.cc/150?img='.($index + 1),
             ]);
         }
@@ -49,13 +47,11 @@ class DatabaseSeeder extends Seeder
         // De testgebruiker vroeg Nora al, zij antwoordde nog niet (annuleren testen).
         User::factory()->create([
             'name' => 'Yasmine',
-            'email' => 'yasmine@example.com',
             'friend_code' => 'UITX-YAS2',
             'avatar_url' => 'https://i.pravatar.cc/150?img=20',
         ]);
         $nora = User::factory()->create([
             'name' => 'Nora',
-            'email' => 'nora@example.com',
             'avatar_url' => 'https://i.pravatar.cc/150?img=21',
         ]);
         Friendship::create(['requester_id' => $me->id, 'addressee_id' => $nora->id, 'status' => 'pending']);
