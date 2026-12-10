@@ -131,16 +131,11 @@ class UserEventController extends Controller
             'event_id' => $eventId,
         ]);
 
+        // $column is "is_going" of "is_saved"
         $entry->{$column} = $value;
 
-        if (! $entry->is_going && ! $entry->is_saved) {
-            if ($entry->exists) {
-                $entry->delete();
-            }
-
-            return $entry;
-        }
-
+        // de rij nooit wissen, ook niet als going en saved allebei uit staan:
+        // anders zijn check-in, rating en de *_notified_at weg en komt dezelfde push opnieuw
         $entry->save();
 
         return $entry->load('event');
