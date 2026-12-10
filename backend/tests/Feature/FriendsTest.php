@@ -32,23 +32,6 @@ test('logout removes the push token', function () {
     expect($user->fresh()->expo_push_token)->toBeNull();
 });
 
-function befriend(User $requester, User $addressee, string $status = 'accepted'): void
-{
-    Friendship::create(['requester_id' => $requester->id, 'addressee_id' => $addressee->id, 'status' => $status]);
-}
-
-// Een event van gisteren, met foto (anders staat het nergens).
-function pastEvent(): EventCache
-{
-    return EventCache::create([
-        'event_id' => 'past-event',
-        'title' => 'Voorbij',
-        'start_date' => now()->subDay(),
-        'payload' => ['image' => 'https://example.com/a.jpg'],
-        'cached_at' => now(),
-    ]);
-}
-
 test('every new user gets a unique friend code', function () {
     $users = User::factory()->count(30)->create();
 
