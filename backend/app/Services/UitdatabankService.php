@@ -26,7 +26,9 @@ class UitdatabankService
      */
     public function search(array $filters, int $start = 0, int $limit = 20): ?array
     {
+        // volgorde in array_merge telt: de filters van de app overschrijven de standaard (bv. dateFrom)
         $response = $this->get(array_merge([
+            // 'true' als tekst laten staan: een echte true wordt embed=1 in de url, en publiq vraagt embed=true
             'embed' => 'true',
             'hasMediaObjects' => 'true',
             'childrenOnly' => 'false',
