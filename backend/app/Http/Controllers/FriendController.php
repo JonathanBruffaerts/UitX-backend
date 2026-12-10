@@ -12,6 +12,8 @@ class FriendController extends Controller
 {
     public function indexUsers(Request $request): JsonResponse
     {
+        $request->validate(['search' => ['nullable', 'string']]);
+
         $me = $request->user();
         $search = trim((string) $request->query('search', ''));
 
@@ -50,7 +52,7 @@ class FriendController extends Controller
         return response()->json($friendships);
     }
 
-    public function request(Request $request, User $user, ExpoPushService $push): JsonResponse
+    public function sendRequest(Request $request, User $user, ExpoPushService $push): JsonResponse
     {
         $requesterId = $request->user()->getKey();
 

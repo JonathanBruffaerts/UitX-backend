@@ -1,12 +1,12 @@
 <?php
 
 use App\Models\EventCache;
-use App\Models\Friendship;
 use App\Models\User;
 use Carbon\Carbon;
 use Database\Seeders\EventCacheSeeder;
 use Database\Seeders\JuryEventSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
@@ -77,7 +77,7 @@ test('friends going and my status show up with a token', function () {
     $me = User::factory()->create();
     $friend = User::factory()->create(['name' => 'Ahmed', 'avatar_url' => 'a.png']);
     $stranger = User::factory()->create();
-    Friendship::create(['requester_id' => $me->id, 'addressee_id' => $friend->id, 'status' => 'accepted']);
+    befriend($me, $friend);
     $eventId = EventCache::orderBy('start_date')->first()->event_id;
     $friend->userEvents()->create(['event_id' => $eventId, 'is_going' => true]);
     $stranger->userEvents()->create(['event_id' => $eventId, 'is_going' => true]);
@@ -95,18 +95,52 @@ test('friends going and my status show up with a token', function () {
 test('the jury list is public', function () {
     $this->seed(JuryEventSeeder::class);
 
-    $this->getJson('/api/events/jury')->assertOk()->assertJsonCount(5)->assertJsonStructure([['event_id', 'category']]);
+    $this->getJson('/api/events/jury')->assertOk()->assertJsonCount(5)->assertJsonStructure(['*' => ['event_id', 'category']]);
 });
 
 test('events of a friend need a friendship', function () {
     $me = User::factory()->create();
     $friend = User::factory()->create();
     $stranger = User::factory()->create();
-    Friendship::create(['requester_id' => $friend->id, 'addressee_id' => $me->id, 'status' => 'accepted']);
+    befriend($friend, $me);
     $eventId = EventCache::first()->event_id;
     $friend->userEvents()->create(['event_id' => $eventId, 'is_going' => true]);
     Sanctum::actingAs($me);
 
     $this->getJson("/api/friends/{$friend->id}/events")->assertOk()->assertJsonCount(1)->assertJsonPath('0.event.event_id', $eventId);
     $this->getJson("/api/friends/{$stranger->id}/events")->assertForbidden();
+});
+
+test('the extras do not cost queries per event', function () {
+    $me = User::factory()->create();
+    $friend = User::factory()->create();
+    befriend($me, $friend);
+    $friend->userEvents()->create(['event_id' => EventCache::first()->event_id, 'is_going' => true]);
+    Sanctum::actingAs($me);
+    $queries = 0;
+    DB::listen(function () use (&$queries) {
+        $queries++;
+    });
+
+    // 20 events op de pagina
+    $this->getJson('/api/events')->assertOk()->assertJsonCount(20, 'data');
+
+    expect($queries)->toBeLessThan(10);
+});
+
+test('saved and going gives is_saved and is_going next to my_status', function () {
+    $me = User::factory()->create();
+    $eventId = EventCache::orderBy('start_date')->first()->event_id;
+    $me->userEvents()->create(['event_id' => $eventId, 'is_saved' => true, 'is_going' => true]);
+    Sanctum::actingAs($me);
+
+    $this->getJson("/api/events/{$eventId}")->assertOk()
+        ->assertJsonPath('my_status', 'going')
+        ->assertJsonPath('is_saved', true)
+        ->assertJsonPath('is_going', true);
+    $this->getJson('/api/events')->assertJsonPath('data.0.is_saved', true);
+});
+
+test('without a token is_saved and is_going are false', function () {
+    $this->getJson('/api/events')->assertJsonPath('data.0.is_saved', false)->assertJsonPath('data.0.is_going', false);
 });

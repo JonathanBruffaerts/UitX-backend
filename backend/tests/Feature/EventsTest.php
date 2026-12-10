@@ -4,60 +4,12 @@ use App\Models\EventCache;
 use App\Models\User;
 use Database\Seeders\EventCacheSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
-
-// Een event zoals de Search API het geeft met embed=true.
-function publiqEvent(string $id = 'abc-123', array $extra = []): array
-{
-    return array_merge([
-        '@id' => "https://io.uitdatabank.be/events/{$id}",
-        '@type' => 'Event',
-        'name' => ['nl' => 'Echt event'],
-        'calendarType' => 'single',
-        'startDate' => '2026-12-10T20:00:00+01:00',
-        'endDate' => '2026-12-10T22:00:00+01:00',
-        'subEvent' => [
-            ['id' => 0, 'startDate' => '2026-12-10T20:00:00+01:00', 'endDate' => '2026-12-10T22:00:00+01:00', '@type' => 'Event'],
-        ],
-        'image' => 'https://images.uitdatabank.be/foto.jpeg',
-        'mediaObject' => [[
-            '@type' => 'schema:ImageObject',
-            'contentUrl' => 'https://images.uitdatabank.be/foto.jpeg',
-            'thumbnailUrl' => 'https://images.uitdatabank.be/foto.jpeg',
-            'copyrightHolder' => 'publiq',
-        ]],
-        'location' => [
-            'name' => ['nl' => 'Zaal'],
-            'address' => ['nl' => ['streetAddress' => 'Straat 1', 'postalCode' => '1000', 'addressLocality' => 'Brussel', 'addressCountry' => 'BE']],
-            'geo' => ['latitude' => 50.85, 'longitude' => 4.35],
-        ],
-        'terms' => [['id' => '0.50.4.0.0', 'label' => 'Concert', 'domain' => 'eventtype']],
-        'priceInfo' => [['category' => 'base', 'name' => ['nl' => 'Basistarief'], 'price' => 10.0, 'priceCurrency' => 'EUR']],
-    ], $extra);
-}
-
-// Een pagina zoals de Search API ze geeft.
-function publiqPage(array $events, ?int $total = null): array
-{
-    return [
-        '@context' => 'http://www.w3.org/ns/hydra/context.jsonld',
-        '@type' => 'PagedCollection',
-        'itemsPerPage' => 20,
-        'totalItems' => $total ?? count($events),
-        'member' => $events,
-    ];
-}
-
-// De laatste request naar publiq.
-function sentToPubliq(): Request
-{
-    return Http::recorded()->last()[0];
-}
 
 beforeEach(function () {
     config(['services.uitdatabank.client_id' => 'test-client-id']);
@@ -225,6 +177,10 @@ test('when publiq fails the events come from the cache', function () {
     $this->getJson('/api/events')->assertOk()->assertJsonPath('total', 23);
 });
 
+test('events_cache has an index on start_date, so sqlite does not need a temp file to sort', function () {
+    expect(Schema::hasIndex('events_cache', ['start_date']))->toBeTrue();
+});
+
 test('events without a photo from publiq are not stored or shown', function () {
     $withoutPhoto = array_diff_key(publiqEvent('no-photo'), ['image' => true, 'mediaObject' => true]);
     Http::fake(['*' => Http::response(publiqPage([publiqEvent(), $withoutPhoto]))]);
@@ -266,13 +222,40 @@ test('an event with more dates gets the next date that is not over', function ()
             ['id' => 1, 'startDate' => '2026-12-12T20:00:00+01:00', 'endDate' => '2026-12-12T22:00:00+01:00'],
         ],
     ]);
+    Http::fake(['*' => Http::response(publiqPage([$multiple]))]);
+
+    $this->getJson('/api/events')->assertOk();
+
+    expect(EventCache::find('multiple')->start_date->toIso8601String())->toBe('2026-12-12T20:00:00+01:00');
+    expect(EventCache::find('multiple')->isOver())->toBeFalse();
+});
+
+test('a periodic event that already started gets today at its start hour', function () {
     $periodic = publiqEvent('periodic', [
         'calendarType' => 'periodic',
         'startDate' => '2026-11-01T10:00:00+01:00',
         'endDate' => '2027-01-31T18:00:00+01:00',
         'subEvent' => null,
     ]);
-    $permanent = array_diff_key(publiqEvent('permanent', ['calendarType' => 'permanent']), ['startDate' => true, 'endDate' => true, 'subEvent' => true]);
+    Http::fake(['*' => Http::response(publiqPage([$periodic]))]);
+
+    $this->getJson('/api/events')->assertOk();
+
+    expect(EventCache::find('periodic')->start_date->toIso8601String())->toBe('2026-12-09T10:00:00+01:00');
+});
+
+test('a permanent event has no date and is never over', function () {
+    $permanent = publiqEvent('permanent', ['calendarType' => 'permanent']);
+    unset($permanent['startDate'], $permanent['endDate'], $permanent['subEvent']);
+    Http::fake(['*' => Http::response(publiqPage([$permanent]))]);
+
+    $this->getJson('/api/events')->assertOk();
+
+    expect(EventCache::find('permanent')->start_date)->toBeNull();
+    expect(EventCache::find('permanent')->isOver())->toBeFalse();
+});
+
+test('times in +00:00 become Brussels time, also for a long sub event that already started', function () {
     // Zoals in de echte data: een lange subEvent die al bezig is, en tijden in +00:00.
     $ongoing = publiqEvent('ongoing', [
         'calendarType' => 'multiple',
@@ -284,17 +267,12 @@ test('an event with more dates gets the next date that is not over', function ()
         ],
     ]);
     $utc = publiqEvent('utc', ['subEvent' => [['id' => 0, 'startDate' => '2026-12-12T19:00:00+00:00', 'endDate' => '2026-12-12T21:00:00+00:00']]]);
-    Http::fake(['*' => Http::response(publiqPage([$multiple, $periodic, $permanent, $ongoing, $utc]))]);
+    Http::fake(['*' => Http::response(publiqPage([$ongoing, $utc]))]);
 
     $this->getJson('/api/events')->assertOk();
 
-    expect(EventCache::find('multiple')->start_date->toIso8601String())->toBe('2026-12-12T20:00:00+01:00')
-        ->and(EventCache::find('multiple')->isOver())->toBeFalse()
-        ->and(EventCache::find('periodic')->start_date->toIso8601String())->toBe('2026-12-09T10:00:00+01:00')
-        ->and(EventCache::find('permanent')->start_date)->toBeNull()
-        ->and(EventCache::find('permanent')->isOver())->toBeFalse()
-        ->and(EventCache::find('ongoing')->start_date->toIso8601String())->toBe('2026-12-09T10:00:00+01:00')
-        ->and(EventCache::find('utc')->start_date->toIso8601String())->toBe('2026-12-12T20:00:00+01:00');
+    expect(EventCache::find('ongoing')->start_date->toIso8601String())->toBe('2026-12-09T10:00:00+01:00');
+    expect(EventCache::find('utc')->start_date->toIso8601String())->toBe('2026-12-12T20:00:00+01:00');
 });
 
 test('an unknown event is fetched at publiq by id and stored', function () {
@@ -383,3 +361,28 @@ test('the 5 new event types get their own category', function (string $termId, s
     ['0.50.21.0.0', 'spel'],
     ['0.59.0.0.0', 'sport'],
 ]);
+
+test('the api is throttled per minute', function () {
+    config(['services.uitdatabank.client_id' => null]);
+
+    $this->getJson('/api/events')->assertOk()->assertHeader('X-RateLimit-Limit', 240);
+});
+
+test('a filter as an array gives 422, not 500', function (string $param) {
+    config(['services.uitdatabank.client_id' => null]);
+
+    $this->getJson("/api/events?{$param}[]=x")->assertUnprocessable()->assertJsonValidationErrors($param);
+})->with(['search', 'category', 'city', 'when', 'region', 'coordinates', 'distance', 'price_max', 'date_from']);
+
+test('not going anymore keeps the check-in and the rating', function () {
+    $this->seed(EventCacheSeeder::class);
+    Sanctum::actingAs(User::factory()->create());
+    $eventId = EventCache::first()->event_id;
+    $this->postJson("/api/events/{$eventId}/check-in")->assertOk();
+    $this->postJson("/api/events/{$eventId}/rate", ['rating' => 4])->assertOk();
+
+    $this->deleteJson("/api/events/{$eventId}/going")->assertOk();
+
+    $this->assertDatabaseHas('user_events', ['event_id' => $eventId, 'is_going' => false, 'checked_in' => true, 'rating' => 4]);
+    $this->getJson("/api/events/{$eventId}")->assertJsonPath('my_status', null);
+});

@@ -26,7 +26,9 @@ class UitdatabankService
      */
     public function search(array $filters, int $start = 0, int $limit = 20): ?array
     {
+        // volgorde in array_merge telt: de filters van de app overschrijven de standaard (bv. dateFrom)
         $response = $this->get(array_merge([
+            // 'true' als tekst laten staan: een echte true wordt embed=1 in de url, en publiq vraagt embed=true
             'embed' => 'true',
             'hasMediaObjects' => 'true',
             'childrenOnly' => 'false',
@@ -80,12 +82,17 @@ class UitdatabankService
 
         $location = $event['location'] ?? [];
         $address = $this->inDutch($location['address'] ?? []) ?? [];
+        $street = $address['streetAddress'] ?? '';
+        $postalCode = $address['postalCode'] ?? '';
+        $city = $address['addressLocality'] ?? '';
+        // bv. "Straat 1, 1000 Brussel". trim haalt de komma en spaties weg als er stukken ontbreken
+        $fullAddress = trim("{$street}, {$postalCode} {$city}", ', ');
 
         return EventCache::updateOrCreate(['event_id' => basename($event['@id'])], [
             'title' => $this->inDutch($event['name'] ?? []) ?? 'Geen titel',
             'location_name' => $this->inDutch($location['name'] ?? []),
-            'address' => trim(($address['streetAddress'] ?? '').', '.($address['postalCode'] ?? '').' '.($address['addressLocality'] ?? ''), ', ') ?: null,
-            'city' => $address['addressLocality'] ?? null,
+            'address' => $fullAddress ?: null,
+            'city' => $city ?: null,
             'start_date' => $this->startDate($event),
             'latitude' => $location['geo']['latitude'] ?? null,
             'longitude' => $location['geo']['longitude'] ?? null,
@@ -104,9 +111,16 @@ class UitdatabankService
     private function startDate(array $event): ?Carbon
     {
         // single en multiple: de eerste subEvent die nog niet voorbij is. periodic: startDate. permanent: geen datum.
-        $next = collect($event['subEvent'] ?? [])
-            ->sortBy(fn ($subEvent) => strtotime($subEvent['startDate'] ?? ''))
-            ->first(fn ($subEvent) => isset($subEvent['startDate']) && Carbon::parse($subEvent['endDate'] ?? $subEvent['startDate'])->isFuture());
+        $subEvents = collect($event['subEvent'] ?? [])
+            ->filter(fn ($subEvent) => isset($subEvent['startDate']))
+            ->sortBy(fn ($subEvent) => strtotime($subEvent['startDate']));
+
+        $next = $subEvents->first(function ($subEvent) {
+            $end = $subEvent['endDate'] ?? $subEvent['startDate'];
+
+            return Carbon::parse($end)->isFuture();
+        });
+
         $date = $next['startDate'] ?? $event['startDate'] ?? null;
 
         if (! $date) {

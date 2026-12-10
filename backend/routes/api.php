@@ -11,9 +11,10 @@ if (app()->environment(['local', 'testing'])) {
     Route::post('/login/test', [AuthController::class, 'testLogin'])->name('login.test');
 }
 
-// Events (publiek)
+// Events (publiek). Met een token geeft de controller ook my_status en friends_going.
 Route::get('/events', [EventController::class, 'index'])->name('events.index');
-Route::get('/events/jury', [EventController::class, 'jury'])->name('events.jury');
+// eerst jury dan {eventId}, anders denkt laravel da "jury" een id is (de eerste route die past wint)
+Route::get('/events/jury',[EventController::class, 'jury'])->name('events.jury');
 Route::get('/events/{eventId}', [EventController::class, 'show'])->name('events.show');
 
 // Beveiligde routes (Sanctum token vereist)
@@ -27,7 +28,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/users', [FriendController::class, 'indexUsers'])->name('users.index');
     Route::get('/users/{user}', [FriendController::class, 'showUser'])->name('users.show');
     Route::get('/friends', [FriendController::class, 'index'])->name('friends.index');
-    Route::post('/friends/{user}', [FriendController::class, 'request'])->name('friends.request');
+    Route::post('/friends/{user}', [FriendController::class, 'sendRequest'])->name('friends.request');
     Route::post('/friends/{user}/accept', [FriendController::class, 'accept'])->name('friends.accept');
     Route::delete('/friends/{user}', [FriendController::class, 'destroy'])->name('friends.destroy');
 

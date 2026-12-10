@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\Friendship;
 use App\Models\User;
 use Database\Seeders\EventCacheSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -32,7 +31,7 @@ test('an event without a photo never shows up', function () {
 test('an event without a photo is not shown in friend events', function () {
     $me = User::factory()->create();
     $friend = User::factory()->create();
-    Friendship::create(['requester_id' => $me->id, 'addressee_id' => $friend->id, 'status' => 'accepted']);
+    befriend($me, $friend);
     $friend->userEvents()->create(['event_id' => WITHOUT_PHOTO, 'is_going' => true]);
     Sanctum::actingAs($me);
 
