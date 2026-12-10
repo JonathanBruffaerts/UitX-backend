@@ -5,6 +5,7 @@ namespace App\Services;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class ExpoPushService
 {
@@ -14,8 +15,9 @@ class ExpoPushService
             return false;
         }
 
+        // token niet volledig in de log, wie de token heeft kan pushes sturen naar die gsm
         Log::info('Sending Expo push', [
-            'to' => $token,
+            'to' => Str::mask($token, '*', 22),
             'title' => $title,
             'body' => $body,
             'data' => $data,
