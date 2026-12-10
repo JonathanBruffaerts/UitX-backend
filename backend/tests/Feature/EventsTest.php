@@ -222,13 +222,40 @@ test('an event with more dates gets the next date that is not over', function ()
             ['id' => 1, 'startDate' => '2026-12-12T20:00:00+01:00', 'endDate' => '2026-12-12T22:00:00+01:00'],
         ],
     ]);
+    Http::fake(['*' => Http::response(publiqPage([$multiple]))]);
+
+    $this->getJson('/api/events')->assertOk();
+
+    expect(EventCache::find('multiple')->start_date->toIso8601String())->toBe('2026-12-12T20:00:00+01:00');
+    expect(EventCache::find('multiple')->isOver())->toBeFalse();
+});
+
+test('a periodic event that already started gets today at its start hour', function () {
     $periodic = publiqEvent('periodic', [
         'calendarType' => 'periodic',
         'startDate' => '2026-11-01T10:00:00+01:00',
         'endDate' => '2027-01-31T18:00:00+01:00',
         'subEvent' => null,
     ]);
-    $permanent = array_diff_key(publiqEvent('permanent', ['calendarType' => 'permanent']), ['startDate' => true, 'endDate' => true, 'subEvent' => true]);
+    Http::fake(['*' => Http::response(publiqPage([$periodic]))]);
+
+    $this->getJson('/api/events')->assertOk();
+
+    expect(EventCache::find('periodic')->start_date->toIso8601String())->toBe('2026-12-09T10:00:00+01:00');
+});
+
+test('a permanent event has no date and is never over', function () {
+    $permanent = publiqEvent('permanent', ['calendarType' => 'permanent']);
+    unset($permanent['startDate'], $permanent['endDate'], $permanent['subEvent']);
+    Http::fake(['*' => Http::response(publiqPage([$permanent]))]);
+
+    $this->getJson('/api/events')->assertOk();
+
+    expect(EventCache::find('permanent')->start_date)->toBeNull();
+    expect(EventCache::find('permanent')->isOver())->toBeFalse();
+});
+
+test('times in +00:00 become Brussels time, also for a long sub event that already started', function () {
     // Zoals in de echte data: een lange subEvent die al bezig is, en tijden in +00:00.
     $ongoing = publiqEvent('ongoing', [
         'calendarType' => 'multiple',
@@ -240,17 +267,12 @@ test('an event with more dates gets the next date that is not over', function ()
         ],
     ]);
     $utc = publiqEvent('utc', ['subEvent' => [['id' => 0, 'startDate' => '2026-12-12T19:00:00+00:00', 'endDate' => '2026-12-12T21:00:00+00:00']]]);
-    Http::fake(['*' => Http::response(publiqPage([$multiple, $periodic, $permanent, $ongoing, $utc]))]);
+    Http::fake(['*' => Http::response(publiqPage([$ongoing, $utc]))]);
 
     $this->getJson('/api/events')->assertOk();
 
-    expect(EventCache::find('multiple')->start_date->toIso8601String())->toBe('2026-12-12T20:00:00+01:00')
-        ->and(EventCache::find('multiple')->isOver())->toBeFalse()
-        ->and(EventCache::find('periodic')->start_date->toIso8601String())->toBe('2026-12-09T10:00:00+01:00')
-        ->and(EventCache::find('permanent')->start_date)->toBeNull()
-        ->and(EventCache::find('permanent')->isOver())->toBeFalse()
-        ->and(EventCache::find('ongoing')->start_date->toIso8601String())->toBe('2026-12-09T10:00:00+01:00')
-        ->and(EventCache::find('utc')->start_date->toIso8601String())->toBe('2026-12-12T20:00:00+01:00');
+    expect(EventCache::find('ongoing')->start_date->toIso8601String())->toBe('2026-12-09T10:00:00+01:00');
+    expect(EventCache::find('utc')->start_date->toIso8601String())->toBe('2026-12-12T20:00:00+01:00');
 });
 
 test('an unknown event is fetched at publiq by id and stored', function () {
