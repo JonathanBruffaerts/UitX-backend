@@ -24,8 +24,9 @@ class ExpoPushService
         ]);
 
         // Geen verbinding met Expo: geen push, maar de rest (bv. een vriendverzoek) moet wel lukken.
+        // timeout(10): anders wacht een vriendverzoek tot 30 sec als Expo hangt (te traag = ook ConnectionException)
         try {
-            $response = Http::acceptJson()->post('https://exp.host/--/api/v2/push/send', [
+            $response = Http::acceptJson()->timeout(10)->post('https://exp.host/--/api/v2/push/send', [
                 'to' => $token,
                 'sound' => 'default',
                 'title' => $title,
