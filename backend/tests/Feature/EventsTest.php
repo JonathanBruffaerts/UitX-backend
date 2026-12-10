@@ -388,3 +388,9 @@ test('the 5 new event types get their own category', function (string $termId, s
     ['0.50.21.0.0', 'spel'],
     ['0.59.0.0.0', 'sport'],
 ]);
+
+test('the api is throttled per minute', function () {
+    config(['services.uitdatabank.client_id' => null]);
+
+    $this->getJson('/api/events')->assertOk()->assertHeader('X-RateLimit-Limit', 240);
+});
