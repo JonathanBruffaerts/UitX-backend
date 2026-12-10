@@ -80,12 +80,17 @@ class UitdatabankService
 
         $location = $event['location'] ?? [];
         $address = $this->inDutch($location['address'] ?? []) ?? [];
+        $street = $address['streetAddress'] ?? '';
+        $postalCode = $address['postalCode'] ?? '';
+        $city = $address['addressLocality'] ?? '';
+        // bv. "Straat 1, 1000 Brussel". trim haalt de komma en spaties weg als er stukken ontbreken
+        $fullAddress = trim("{$street}, {$postalCode} {$city}", ', ');
 
         return EventCache::updateOrCreate(['event_id' => basename($event['@id'])], [
             'title' => $this->inDutch($event['name'] ?? []) ?? 'Geen titel',
             'location_name' => $this->inDutch($location['name'] ?? []),
-            'address' => trim(($address['streetAddress'] ?? '').', '.($address['postalCode'] ?? '').' '.($address['addressLocality'] ?? ''), ', ') ?: null,
-            'city' => $address['addressLocality'] ?? null,
+            'address' => $fullAddress ?: null,
+            'city' => $city ?: null,
             'start_date' => $this->startDate($event),
             'latitude' => $location['geo']['latitude'] ?? null,
             'longitude' => $location['geo']['longitude'] ?? null,
