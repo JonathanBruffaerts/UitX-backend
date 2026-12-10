@@ -1,0 +1,57 @@
+<?php
+
+use App\Models\EventCache;
+use App\Models\User;
+use App\Models\UserEvent;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+
+uses(RefreshDatabase::class);
+
+// Een event in de cache met foto, start en einde.
+function eventFromTo(string $id, Carbon $start, Carbon $end): EventCache
+{
+    return EventCache::create([
+        'event_id' => $id,
+        'title' => 'Festival',
+        'start_date' => $start,
+        'payload' => ['image' => 'https://example.com/a.jpg', 'endDate' => $end->toIso8601String()],
+        'cached_at' => now(),
+    ]);
+}
+
+// Iemand met een push-token die naar het event gaat.
+function goingWithToken(EventCache $event): UserEvent
+{
+    $user = User::factory()->create(['expo_push_token' => 'ExponentPushToken[abcdefghijklmnop]']);
+
+    return $user->userEvents()->create(['event_id' => $event->event_id, 'is_going' => true]);
+}
+
+// De titels van de pushes die naar Expo gingen.
+function sentPushTitles(): array
+{
+    return Http::recorded()->map(fn ($record) => $record[0]['title'])->all();
+}
+
+beforeEach(function () {
+    Http::fake(['exp.host/*' => Http::response(['data' => ['status' => 'ok']])]);
+    $this->travelTo(Carbon::parse('2026-12-11 12:00'));
+});
+
+test('the rating push comes one day after the end, not one day after the start', function () {
+    // festival van 3 dagen: vrijdag 12/12 tot zondag 14/12
+    $entry = goingWithToken(eventFromTo('festival', now()->addDay()->setTime(18, 0), now()->addDays(3)->setTime(23, 0)));
+
+    // zaterdag: nog bezig, geen rating
+    $this->travelTo(Carbon::parse('2026-12-13 20:00'));
+    $this->artisan('events:send-notifications')->assertSuccessful();
+    expect(sentPushTitles())->not->toContain('Hoe was het?');
+
+    // maandagavond: een dag na het einde
+    $this->travelTo(Carbon::parse('2026-12-15 23:30'));
+    $this->artisan('events:send-notifications')->assertSuccessful();
+    expect(sentPushTitles())->toContain('Hoe was het?')
+        ->and($entry->fresh()->review_notified_at)->not->toBeNull();
+});
