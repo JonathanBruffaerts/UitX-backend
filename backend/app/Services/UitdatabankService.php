@@ -134,6 +134,10 @@ class UitdatabankService
 
         // Al bezig sinds een vorige dag: vandaag, op het uur van de start.
         // nie als het al gedaan is, anders staat een oud event elke dag op vandaag
-        return $start->isBefore(today()) && ! $isOver ? today()->setTimeFrom($start) : $start;
+        if ($start->isBefore(today()) && ! $isOver) {
+            return today()->setTimeFrom($start);
+        }
+
+        return $start;
     }
 }
