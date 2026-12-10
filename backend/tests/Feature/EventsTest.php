@@ -117,6 +117,18 @@ test('categories are an OR on the eventtype term ids', function () {
     expect(sentToPubliq()['q'])->toBe('terms.id:(0.59.0.0.0 OR 0.28.0.0.0 OR 1.50.0.0.0)');
 });
 
+test('a search looks in the whole of Belgium, not only around Brussels', function () {
+    Http::fake(['*' => Http::response(publiqPage([]))]);
+
+    $this->getJson('/api/events?search=Gent');
+    expect(sentToPubliq()['text'])->toBe('Gent')
+        ->and(sentToPubliq()->data())->not->toHaveKeys(['coordinates', 'distance']);
+
+    // mijn locatie blijft wel gelden
+    $this->getJson('/api/events?search=Gent&coordinates=51.05,3.72&distance=10km');
+    expect(sentToPubliq()->data())->toMatchArray(['text' => 'Gent', 'coordinates' => '51.05,3.72', 'distance' => '10km']);
+});
+
 test('search, price and free go to publiq', function () {
     Http::fake(['*' => Http::response(publiqPage([]))]);
 
