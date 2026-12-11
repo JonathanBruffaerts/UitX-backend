@@ -11,6 +11,12 @@ if (app()->environment(['local', 'testing'])) {
     Route::post('/login/test', [AuthController::class, 'testLogin'])->name('login.test');
 }
 
+// Plan b zolang UiTID er nie is. Max 5 pogingen per minuut per mail (zie AppServiceProvider).
+Route::middleware('throttle:login')->group(function () {
+    Route::post('/register', [AuthController::class, 'register'])->name('register');
+    Route::post('/login', [AuthController::class, 'login'])->name('login');
+});
+
 // Events (publiek). Met een token geeft de controller ook my_status en friends_going.
 Route::get('/events', [EventController::class, 'index'])->name('events.index');
 // eerst jury dan {eventId}, anders denkt laravel da "jury" een id is (de eerste route die past wint)
