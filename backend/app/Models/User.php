@@ -5,16 +5,26 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['uitid_sub', 'name', 'avatar_url', 'expo_push_token'])]
+#[Fillable(['uitid_sub', 'email', 'password', 'name', 'avatar_url', 'expo_push_token'])]
+// email ook verbergen: vrienden en zoekresultaten krijgen de user mee, die mogen je mail nie zien
+#[Hidden(['password', 'email'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
+
+    protected function casts(): array
+    {
+        return [
+            'password' => 'hashed',
+        ];
+    }
 
     // Elke nieuwe gebruiker krijgt meteen een vriendencode, ook wie later via UiTID binnenkomt.
     protected static function booted(): void
