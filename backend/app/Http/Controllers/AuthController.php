@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 
 class AuthController extends Controller
 {
@@ -89,5 +90,38 @@ class AuthController extends Controller
         $user->update($validated);
 
         return response()->json($user);
+    }
+
+    public function updateAvatar(Request $request): JsonResponse
+    {
+        $request->validate([
+            'avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+
+        $user = $request->user();
+        $this->deleteAvatarFile($user);
+        // enkel het pad opslaan, de link maakt User zelf (zie avatarUrl)
+        $user->update(['avatar_url' => $request->file('avatar')->store('avatars', 'public')]);
+
+        return response()->json($user);
+    }
+
+    public function deleteAvatar(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $this->deleteAvatarFile($user);
+        $user->update(['avatar_url' => null]);
+
+        return response()->json($user);
+    }
+
+    // getRawOriginal: het pad zelf, nie de link van de accessor. Een link (seeder) is geen bestand bij ons
+    private function deleteAvatarFile(User $user): void
+    {
+        $path = $user->getRawOriginal('avatar_url');
+
+        if ($path && ! str_starts_with($path, 'http')) {
+            Storage::disk('public')->delete($path);
+        }
     }
 }
