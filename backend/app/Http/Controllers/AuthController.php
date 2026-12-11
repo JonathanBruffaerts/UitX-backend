@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
@@ -15,6 +16,43 @@ class AuthController extends Controller
 
         if (! $user) {
             return response()->json(['message' => 'Geen testgebruiker. Doe eerst php artisan db:seed.'], 404);
+        }
+
+        return response()->json([
+            'user' => $user,
+            'token' => $user->createToken('mobile-app')->plainTextToken,
+        ]);
+    }
+
+    public function register(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8', 'max:255'],
+        ]);
+
+        // de 'hashed' cast in User hasht het wachtwoord zelf
+        $user = User::create($validated);
+
+        return response()->json([
+            'user' => $user,
+            'token' => $user->createToken('mobile-app')->plainTextToken,
+        ], 201);
+    }
+
+    public function login(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string'],
+        ]);
+
+        $user = User::where('email', $validated['email'])->first();
+
+        // zelfde melding bij onbekende mail en fout wachtwoord, anders kan iedereen mails aftoetsen
+        if (! $user || ! Hash::check($validated['password'], $user->password)) {
+            return response()->json(['message' => 'Verkeerde e-mail of wachtwoord.'], 401);
         }
 
         return response()->json([
