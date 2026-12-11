@@ -17,9 +17,7 @@ test('test login without seed user gives 404', function () {
     $this->postJson('/api/login/test')->assertNotFound();
 });
 
-test('email code and password login are gone', function () {
+test('email code login is gone', function () {
     $this->postJson('/api/login/code', ['email' => 'a@b.be'])->assertNotFound();
     $this->postJson('/api/login/verify', ['email' => 'a@b.be', 'code' => '123456'])->assertNotFound();
-    $this->postJson('/api/register', [])->assertNotFound();
-    $this->postJson('/api/login', [])->assertNotFound();
 });
