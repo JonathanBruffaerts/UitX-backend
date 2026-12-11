@@ -103,12 +103,12 @@ test('search shows the relation for every user', function () {
 
 test('show user gives the card with the relation', function () {
     $me = User::factory()->create();
-    $other = User::factory()->create(['name' => 'Hamza', 'avatar_url' => 'h.png']);
+    $other = User::factory()->create(['name' => 'Hamza', 'avatar_url' => 'https://foto.test/h.png']);
     befriend($other, $me, 'pending');
     Sanctum::actingAs($me);
 
     $this->getJson("/api/users/{$other->id}")->assertOk()
-        ->assertExactJson(['id' => $other->id, 'name' => 'Hamza', 'avatar_url' => 'h.png', 'relation' => 'incoming']);
+        ->assertExactJson(['id' => $other->id, 'name' => 'Hamza', 'avatar_url' => 'https://foto.test/h.png', 'relation' => 'incoming']);
     $this->getJson('/api/users/9999')->assertNotFound();
 });
 
