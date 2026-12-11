@@ -29,6 +29,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/me', [AuthController::class, 'me'])->name('me.show');
     Route::patch('/me', [AuthController::class, 'updateMe'])->name('me.update');
+    // POST en nie PATCH: php leest geen bestanden uit een PATCH met multipart
+    Route::post('/me/avatar', [AuthController::class, 'updateAvatar'])->name('me.avatar.update');
+    Route::delete('/me/avatar', [AuthController::class, 'deleteAvatar'])->name('me.avatar.destroy');
 
     // Vrienden
     Route::get('/users', [FriendController::class, 'indexUsers'])->name('users.index');
