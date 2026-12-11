@@ -75,7 +75,7 @@ test('events are paginated', function () {
 
 test('friends going and my status show up with a token', function () {
     $me = User::factory()->create();
-    $friend = User::factory()->create(['name' => 'Ahmed', 'avatar_url' => 'a.png']);
+    $friend = User::factory()->create(['name' => 'Ahmed', 'avatar_url' => 'https://foto.test/a.png']);
     $stranger = User::factory()->create();
     befriend($me, $friend);
     $eventId = EventCache::orderBy('start_date')->first()->event_id;
@@ -85,7 +85,7 @@ test('friends going and my status show up with a token', function () {
     Sanctum::actingAs($me);
 
     $this->getJson("/api/events/{$eventId}")->assertOk()
-        ->assertJsonPath('friends_going', [['id' => $friend->id, 'name' => 'Ahmed', 'avatar' => 'a.png']])
+        ->assertJsonPath('friends_going', [['id' => $friend->id, 'name' => 'Ahmed', 'avatar' => 'https://foto.test/a.png']])
         ->assertJsonPath('my_status', 'saved')
         ->assertJsonPath('category', 'nightlife');
     $this->getJson('/api/events')->assertJsonPath('data.0.friends_going.0.name', 'Ahmed');
