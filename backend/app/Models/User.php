@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -24,6 +25,15 @@ class User extends Authenticatable
         return [
             'password' => 'hashed',
         ];
+    }
+
+    // Een geuploade foto staat als pad in de db (avatars/...), de link maken we pas hier met het adres da de gsm gebruikte.
+    // Zo blijft de foto werken als het IP van de laptop verandert. Een gewone link (bv. van de seeder) blijft gewoon.
+    protected function avatarUrl(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $value) => $value && ! str_starts_with($value, 'http') ? url('storage/'.$value) : $value,
+        );
     }
 
     // Elke nieuwe gebruiker krijgt meteen een vriendencode, ook wie later via UiTID binnenkomt.
