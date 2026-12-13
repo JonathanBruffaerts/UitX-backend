@@ -24,6 +24,8 @@ class User extends Authenticatable
     {
         return [
             'password' => 'hashed',
+            // bewust nie in Fillable: anders kan iemand zichzelf admin maken via register of PATCH /me
+            'is_admin' => 'boolean',
         ];
     }
 
