@@ -26,6 +26,15 @@ test('register needs a free email and a password of 8 characters', function () {
         ->assertJsonValidationErrors(['email', 'password']);
 });
 
+test('register says in dutch what is wrong with the email', function () {
+    User::factory()->create(['email' => 'lotte@test.be']);
+
+    $this->postJson('/api/register', ['name' => 'Lotte', 'email' => 'lotte@test.be', 'password' => 'geheim123'])
+        ->assertJsonValidationErrors(['email' => 'Er bestaat al een account met dit e-mailadres.']);
+    $this->postJson('/api/register', ['name' => 'Lotte', 'email' => 'test@', 'password' => 'geheim123'])
+        ->assertJsonValidationErrors(['email' => 'Dit e-mailadres klopt niet.']);
+});
+
 test('login with the right password gives a token', function () {
     User::factory()->create(['email' => 'lotte@test.be', 'password' => 'geheim123']);
 
