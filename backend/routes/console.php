@@ -26,3 +26,14 @@ Artisan::command('user:admin {email} {--uit}', function (string $email) {
     $user->forceFill(['is_admin' => ! $this->option('uit')])->save();
     $this->info($user->name.($user->is_admin ? ' is nu admin.' : ' is geen admin meer.'));
 })->purpose('Admin aan of uit zetten voor het dashboard');
+
+// render start dit bij elke start: enkel de 1e keer seeden, anders komen de testgebruikers er dubbel in
+Artisan::command('db:seed-once', function () {
+    if (User::exists()) {
+        $this->info('Er staan al gebruikers in, niet geseed.');
+
+        return;
+    }
+
+    $this->call('db:seed', ['--force' => true]);
+})->purpose('Seeden als de database nog leeg is');

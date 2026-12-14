@@ -95,3 +95,14 @@ test('the push demo seeder does nothing without the test user', function () {
     expect(UserEvent::count())->toBe(0)
         ->and(EventCache::count())->toBe(1);
 });
+
+test('db:seed-once seeds an empty database only once', function () {
+    Http::fake();
+
+    $this->artisan('db:seed-once')->assertSuccessful();
+    $users = User::count();
+    expect($users)->toBeGreaterThan(0);
+
+    $this->artisan('db:seed-once')->expectsOutput('Er staan al gebruikers in, niet geseed.')->assertSuccessful();
+    expect(User::count())->toBe($users);
+});
