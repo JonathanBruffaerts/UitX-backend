@@ -31,6 +31,9 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'max:255'],
+        ], [
+            'email.email' => 'Dit e-mailadres klopt niet.',
+            'email.unique' => 'Er bestaat al een account met dit e-mailadres.',
         ]);
 
         // de 'hashed' cast in User hasht het wachtwoord zelf
