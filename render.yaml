@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: uitx-backend
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /up
+    envVars:
+      - key: APP_KEY
+        sync: false
+      - key: UITDATABANK_CLIENT_ID
+        sync: false
+      - key: UITDATABANK_BASE_URL
+        value: https://search.uitdatabank.be
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: DB_CONNECTION
+        value: sqlite
+      - key: DEMO_RESET
+        value: "true"

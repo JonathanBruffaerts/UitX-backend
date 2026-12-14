@@ -1,0 +1,12 @@
+.git
+.env
+.claude
+.junie
+vendor
+node_modules
+database/*.sqlite*
+database.zip
+storage/app/public/avatars
+storage/logs/*.log
+bootstrap/cache/*.php
+public/storage
