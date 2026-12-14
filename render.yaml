@@ -1,3 +1,10 @@
+databases:
+  - name: uitx-db
+    plan: free
+    region: frankfurt
+    databaseName: uitx
+    user: uitx
+
 services:
   - type: web
     name: uitx-backend
@@ -23,6 +30,8 @@ services:
       - key: LOG_CHANNEL
         value: stderr
       - key: DB_CONNECTION
-        value: sqlite
-      - key: DEMO_RESET
-        value: "true"
+        value: pgsql
+      - key: DB_URL
+        fromDatabase:
+          name: uitx-db
+          property: connectionString

@@ -7,12 +7,9 @@ sed -i "s/<VirtualHost \*:80>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-avail
 
 export APP_URL="${APP_URL:-$RENDER_EXTERNAL_URL}"
 
-# render gratis = schijf leeg bij elke start, dus elke keer een verse db met events van volgende week
-if [ "$DEMO_RESET" = "true" ]; then
-	rm -f database/database.sqlite
-	touch database/database.sqlite
-	php artisan migrate --force --seed
-fi
+# de db is postgres op render en blijft bewaard, dus enkel de 1e keer seeden
+php artisan migrate --force
+php artisan db:seed-once
 
 php artisan storage:link
 php artisan optimize
