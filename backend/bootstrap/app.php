@@ -17,6 +17,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // max 240 requests per minuut per gsm (ip) op /api, daarboven 429
         // ruim want ontdekken laadt 13 rijen tegelijk
         $middleware->api(append: [ThrottleRequests::with(maxAttempts: 240, decayMinutes: 1)]);
+        // render zit ervoor: anders worden foto links http en telt de throttle iedereen als 1 ip
+        $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
