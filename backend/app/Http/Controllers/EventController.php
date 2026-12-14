@@ -187,15 +187,15 @@ class EventController extends Controller
     {
         $query = EventCache::query();
 
-        // like: hoofdletters maken niet uit ("gent" vindt "Gent").
+        // whereLike en nie where 'like': op postgres maakt like wel verschil tussen hoofdletters ("gent" vindt "Gent" dan nie)
         if ($request->filled('city')) {
-            $query->where('city', 'like', $request->query('city'));
+            $query->whereLike('city', $request->query('city'));
         }
 
         if ($request->filled('search')) {
             $search = '%'.$request->query('search').'%';
             // tussen haakjes: city AND (title OR city), zonder haakjes negeert de OR de stadfilter
-            $query->where(fn ($inner) => $inner->where('title', 'like', $search)->orWhere('city', 'like', $search));
+            $query->where(fn ($inner) => $inner->whereLike('title', $search)->orWhereLike('city', $search));
         }
 
         $events = $query->orderBy('start_date')->get()->reject(fn ($event) => $event->isOver());
