@@ -55,3 +55,15 @@ test('login is blocked after 5 tries per minute for that email only', function (
     $this->postJson('/api/login', ['email' => 'lotte@test.be', 'password' => 'fout1234'])->assertTooManyRequests();
     $this->postJson('/api/login', ['email' => 'jonas@test.be', 'password' => 'fout1234'])->assertUnauthorized();
 });
+
+test('a token stops working after 30 days', function () {
+    User::factory()->create(['email' => 'lotte@test.be', 'password' => 'geheim123']);
+    $token = $this->postJson('/api/login', ['email' => 'lotte@test.be', 'password' => 'geheim123'])->json('token');
+
+    $this->travel(29)->days();
+    $this->withToken($token)->getJson('/api/me')->assertOk();
+
+    $this->app['auth']->forgetGuards();
+    $this->travel(2)->days();
+    $this->withToken($token)->getJson('/api/me')->assertUnauthorized();
+});
