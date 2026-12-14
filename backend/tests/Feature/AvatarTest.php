@@ -68,3 +68,16 @@ test('upload needs a login', function () {
     $this->post('/api/me/avatar', ['avatar' => UploadedFile::fake()->image('foto.jpg')], ['Accept' => 'application/json'])
         ->assertUnauthorized();
 });
+
+test('PATCH /me cannot change the photo', function () {
+    $other = User::factory()->create();
+    upload($this, $other, UploadedFile::fake()->image('foto.jpg'));
+    $otherPath = $other->fresh()->getRawOriginal('avatar_url');
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->patchJson('/api/me', ['avatar_url' => 'ftp://x/../../'.$otherPath])->assertOk();
+    $this->actingAs($user)->deleteJson('/api/me/avatar')->assertOk();
+
+    expect($user->fresh()->avatar_url)->toBeNull();
+    Storage::disk('public')->assertExists($otherPath);
+});
