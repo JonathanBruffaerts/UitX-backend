@@ -94,6 +94,19 @@ class AuthController extends Controller
         return response()->json($user);
     }
 
+    // vrienden en events gaan mee via cascade in de database, tokens nie (die hangen aan een morph)
+    public function destroyMe(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $this->deleteAvatarFile($user);
+        $user->tokens()->delete();
+        $user->delete();
+
+        return response()->json([
+            'message' => 'Je account is verwijderd.',
+        ]);
+    }
+
     public function updateAvatar(Request $request): JsonResponse
     {
         $request->validate([
