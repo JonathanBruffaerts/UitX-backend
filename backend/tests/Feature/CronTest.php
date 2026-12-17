@@ -10,7 +10,6 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     config(['services.cron.secret' => 'geheim']);
     Http::fake(['exp.host/*' => Http::response(['data' => ['status' => 'ok']])]);
-    // nie op een kwartier: dan start schedule:run de pushes in een apart proces, buiten de test
     $this->travelTo(Carbon::parse('2026-12-11 12:07'));
 });
 
@@ -25,11 +24,11 @@ test('the cron routes are off without a secret on the server', function (string 
     $this->postJson($url, ['email' => 'jan@test.be'], ['X-Cron-Secret' => ''])->assertForbidden();
 })->with(['/api/cron/run', '/api/cron/test-push']);
 
-test('cron run runs the schedule with the right secret', function () {
+test('cron run refreshes the dates and sends the pushes, also off the quarter', function () {
     $this->postJson('/api/cron/run', [], ['X-Cron-Secret' => 'geheim'])
         ->assertOk()
         ->assertJsonPath('ok', true)
-        ->assertJsonPath('output', fn ($output) => str_contains($output, 'No scheduled commands are ready to run'));
+        ->assertJsonPath('output', fn ($output) => str_contains($output, 'datums aangepast') && str_contains($output, 'Push-meldingen verwerkt.'));
 });
 
 test('cron test-push sends the push after the event', function () {

@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schedule;
 
 // elke 15 min de pushmeldingen, MAAR da draait nie vanzelf: lokaal `php artisan schedule:work` in een apart venster
 // (composer dev start da ook nie). 1 keer testen: `php artisan events:send-notifications`
-// op render roept cron-job.org elke 15 min POST /api/cron/run op, da doet schedule:run
+// op render roept cron-job.org elke 15 min POST /api/cron/run op, die draait de 2 commandos zelf (zonder schedule:run)
 Schedule::command('events:send-notifications')->everyFifteenMinutes();
 
 // elke nacht de datums van expo's en events met meer datums verzetten naar de eerstvolgende datum.

@@ -10,14 +10,17 @@ use Illuminate\Support\Facades\Artisan;
 // Geen token, wel de header X-Cron-Secret = CRON_SECRET.
 class CronController extends Controller
 {
-    // De planning van routes/console.php: pushes elke 15 min, refresh-dates om 3u.
+    // geen schedule:run: render doet ~1 min over het wakker worden en dan is het kwartier al voorbij.
+    // beide commando's mogen elke keer draaien, de *_notified_at kolommen houden dubbele pushes tegen
     public function run(Request $request): JsonResponse
     {
         $this->checkSecret($request);
 
-        $code = Artisan::call('schedule:run');
+        Artisan::call('events:refresh-dates');
+        $output = Artisan::output();
+        $code = Artisan::call('events:send-notifications');
 
-        return response()->json(['ok' => $code === 0, 'output' => trim(Artisan::output())]);
+        return response()->json(['ok' => $code === 0, 'output' => trim($output.Artisan::output())]);
     }
 
     // Zelfde als php artisan events:test-push, want op render free is er geen shell.
