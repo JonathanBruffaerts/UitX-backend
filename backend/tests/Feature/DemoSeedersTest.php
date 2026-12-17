@@ -64,7 +64,7 @@ test('the check-in and rating seeder never changes a real rating', function () {
     expect($entry->fresh()->rating)->toBe(2);
 });
 
-test('the push demo seeder gives a check-in and a rating push for the test user', function () {
+test('the push demo seeder gives the push after the event for the test user', function () {
     Http::fake(['exp.host/*' => Http::response(['data' => ['status' => 'ok']])]);
     eventFromTo('echt-event', now()->addWeek(), now()->addWeek()->addHours(2));
     $me = User::factory()->create(['friend_code' => 'UITX-TEST', 'expo_push_token' => 'ExponentPushToken[abcdefghijklmnop]']);
@@ -76,15 +76,15 @@ test('the push demo seeder gives a check-in and a rating push for the test user'
     expect(EventCache::where('event_id', 'like', 'demo-%')->pluck('start_date', 'event_id'))->toEqual($demoDates);
     $this->artisan('events:send-notifications')->assertSuccessful();
 
-    expect(sentPushTitles())->toBe(['Ben je er al?', 'Hoe was het?']);
+    expect(sentPushTitles())->toBe(['Was je er?']);
 
     // opnieuw seeden zet de demo terug klaar, zonder dubbels
     $this->seed(PushDemoSeeder::class);
     $this->artisan('events:send-notifications')->assertSuccessful();
 
-    expect(sentPushTitles())->toBe(['Ben je er al?', 'Hoe was het?', 'Ben je er al?', 'Hoe was het?'])
-        ->and($me->userEvents()->count())->toBe(2)
-        ->and(EventCache::where('event_id', 'like', 'demo-%')->count())->toBe(2);
+    expect(sentPushTitles())->toBe(['Was je er?', 'Was je er?'])
+        ->and($me->userEvents()->count())->toBe(1)
+        ->and(EventCache::where('event_id', 'like', 'demo-%')->count())->toBe(1);
 });
 
 test('the push demo seeder does nothing without the test user', function () {

@@ -13,20 +13,75 @@ beforeEach(function () {
     $this->travelTo(Carbon::parse('2026-12-11 12:00'));
 });
 
-test('the rating push comes one day after the end, not one day after the start', function () {
-    // festival van 3 dagen: vrijdag 12/12 tot zondag 14/12
+test('the push after the event comes 12 hours after the end, not after the start', function () {
+    // festival van 3 dagen: vrijdag 12/12 tot zondag 14/12 om 23u
     $entry = goingWithToken(eventFromTo('festival', now()->addDay()->setTime(18, 0), now()->addDays(3)->setTime(23, 0)));
 
-    // zaterdag: nog bezig, geen rating
+    // zaterdag: nog bezig
     $this->travelTo(Carbon::parse('2026-12-13 20:00'));
     $this->artisan('events:send-notifications')->assertSuccessful();
-    expect(sentPushTitles())->not->toContain('Hoe was het?');
+    expect(sentPushTitles())->not->toContain('Was je er?');
 
-    // maandagavond: een dag na het einde
-    $this->travelTo(Carbon::parse('2026-12-15 23:30'));
+    // maandag 11u: 12 uur na het einde
+    $this->travelTo(Carbon::parse('2026-12-15 11:00'));
     $this->artisan('events:send-notifications')->assertSuccessful();
-    expect(sentPushTitles())->toContain('Hoe was het?')
+    expect(sentPushTitles())->toContain('Was je er?')
         ->and($entry->fresh()->review_notified_at)->not->toBeNull();
+});
+
+test('the push after the event has the na_event category and data', function () {
+    goingWithToken(eventFromTo('gisteren', now()->subDay()->setTime(20, 0), now()->subDay()->setTime(23, 0)));
+
+    $this->artisan('events:send-notifications')->assertSuccessful();
+
+    Http::assertSent(fn ($request) => $request['title'] === 'Was je er?'
+        && $request['body'] === 'Hoe was Festival? Laat het weten.'
+        && $request['data'] === ['type' => 'na_event', 'event_id' => 'gisteren']
+        && $request['categoryId'] === 'na_event');
+});
+
+test('no push after the event when it ended only 6 hours ago', function () {
+    $entry = goingWithToken(eventFromTo('vanochtend', now()->subHours(8), now()->subHours(6)));
+
+    $this->artisan('events:send-notifications')->assertSuccessful();
+
+    expect(sentPushTitles())->toBe([])
+        ->and($entry->fresh()->review_notified_at)->toBeNull();
+});
+
+test('no push after the event when it ended more than 3 days ago', function () {
+    goingWithToken(eventFromTo('lang-geleden', now()->subDays(4), now()->subDays(4)->addHours(2)));
+
+    $this->artisan('events:send-notifications')->assertSuccessful();
+
+    expect(sentPushTitles())->toBe([]);
+});
+
+test('the push after the event comes only once', function () {
+    goingWithToken(eventFromTo('gisteren', now()->subDay()->setTime(20, 0), now()->subDay()->setTime(23, 0)));
+
+    $this->artisan('events:send-notifications')->assertSuccessful();
+    $this->travel(15)->minutes();
+    $this->artisan('events:send-notifications')->assertSuccessful();
+
+    expect(sentPushTitles())->toBe(['Was je er?']);
+});
+
+test('no push after the event when there is already a rating', function () {
+    $entry = goingWithToken(eventFromTo('gisteren', now()->subDay()->setTime(20, 0), now()->subDay()->setTime(23, 0)));
+    $entry->update(['checked_in' => true, 'rating' => 4]);
+
+    $this->artisan('events:send-notifications')->assertSuccessful();
+
+    expect(sentPushTitles())->toBe([]);
+});
+
+test('there is no check-in push at the start anymore', function () {
+    goingWithToken(eventFromTo('nu', now()->subHour(), now()->addHours(2)));
+
+    $this->artisan('events:send-notifications')->assertSuccessful();
+
+    expect(sentPushTitles())->toBe([]);
 });
 
 test('morgen is het zover only comes for an event of tomorrow', function () {
@@ -39,6 +94,8 @@ test('morgen is het zover only comes for an event of tomorrow', function () {
 
     expect(sentPushTitles())->toBe(['Morgen is het zover!'])
         ->and($tomorrow->fresh()->day_before_notified_at)->not->toBeNull();
+    // de herinnering heeft geen knoppen
+    Http::assertSent(fn ($request) => ! isset($request['categoryId']));
 });
 
 test('a push does not move the event to the top of my events', function () {

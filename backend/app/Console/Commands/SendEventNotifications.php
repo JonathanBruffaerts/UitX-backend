@@ -12,7 +12,7 @@ class SendEventNotifications extends Command
 {
     protected $signature = 'events:send-notifications';
 
-    protected $description = 'Verstuur Expo push-meldingen voor herinneringen, check-ins en ratings';
+    protected $description = 'Verstuur Expo push-meldingen: 1 dag op voorhand en 12 uur na het event';
 
     public function handle(ExpoPushService $push): int
     {
@@ -39,44 +39,18 @@ class SendEventNotifications extends Command
             }
         }
 
-        // 2. Check-in: op het moment zelf (begonnen in de afgelopen 2 uur)
-        $checkInEvents = $this->goingWithPushToken()
-            ->where('checked_in', false)
-            ->whereNull('checkin_notified_at')
-            ->whereHas('event', fn ($q) => $q->whereBetween('start_date', [$now->copy()->subHours(2), $now]))
-            ->get();
-
-        foreach ($checkInEvents as $entry) {
-            $sent = $push->send(
-                token: $entry->user->expo_push_token,
-                title: 'Ben je er al?',
-                body: "Check in bij {$entry->event->title} zodat je vrienden zien dat je er bent!",
-                data: ['type' => 'check_in', 'event_id' => $entry->event_id]
-            );
-
-            if ($sent) {
-                UserEvent::withoutTimestamps(fn () => $entry->update(['checkin_notified_at' => $now]));
-            }
-        }
-
-        // 3. Rating: 1 dag na het EINDE (tussen 24 en 72 uur geleden gedaan), anders komt ze midden in een festival
+        // 2. Na het event: 12 uur na het EINDE (de volgende dag), 1 melding met 2 knoppen (was er / niet).
+        // tot 3 dagen na het einde: een gemiste run haalt het nog in, maar oude events krijgen niks meer
         // het einde zit in de payload, dus da filteren we na get()
-        $reviewEvents = $this->goingWithPushToken()
+        $afterEvents = $this->goingWithPushToken()
             ->whereNull('rating')
             ->whereNull('review_notified_at')
-            ->whereHas('event', fn ($q) => $q->where('start_date', '<', $now->copy()->subDay()))
+            ->whereHas('event', fn ($q) => $q->where('start_date', '<', $now->copy()->subHours(12)))
             ->get()
-            ->filter(fn ($entry) => $entry->event->endDate()->between($now->copy()->subDays(3), $now->copy()->subDay()));
+            ->filter(fn ($entry) => $entry->event->endDate()->between($now->copy()->subDays(3), $now->copy()->subHours(12)));
 
-        foreach ($reviewEvents as $entry) {
-            $sent = $push->send(
-                token: $entry->user->expo_push_token,
-                title: 'Hoe was het?',
-                body: "Geef {$entry->event->title} een score van 0 tot 5 sterren.",
-                data: ['type' => 'rate', 'event_id' => $entry->event_id]
-            );
-
-            if ($sent) {
+        foreach ($afterEvents as $entry) {
+            if ($push->sendAfterEvent($entry->user->expo_push_token, $entry->event)) {
                 UserEvent::withoutTimestamps(fn () => $entry->update(['review_notified_at' => $now]));
             }
         }
@@ -86,7 +60,7 @@ class SendEventNotifications extends Command
         return self::SUCCESS;
     }
 
-    // Wie "going" is en een push-token heeft, met de user en het event erbij. Basis voor de 3 soorten.
+    // Wie "going" is en een push-token heeft, met de user en het event erbij. Basis voor de 2 soorten.
     private function goingWithPushToken()
     {
         return UserEvent::query()

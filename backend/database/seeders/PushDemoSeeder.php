@@ -8,7 +8,7 @@ use Illuminate\Database\Seeder;
 
 // Voor de demo van de pushmeldingen. NIET in DatabaseSeeder, apart:
 // php artisan db:seed --class=PushDemoSeeder en dan php artisan events:send-notifications
-// => check-in push (begint nu) en rating push (gisteren gedaan). Opnieuw draaien zet de demo terug klaar.
+// => de push na het event (gisteren gedaan). Opnieuw draaien zet de demo terug klaar.
 class PushDemoSeeder extends Seeder
 {
     public function run(): void
@@ -27,10 +27,9 @@ class PushDemoSeeder extends Seeder
             $this->command?->warn('UITX-TEST heeft nog geen push-token: log in op de gsm en zet meldingen aan, anders komt er niks.');
         }
 
-        // rating komt pas 1 dag na het einde, dus net iets langer dan een dag geleden gedaan
+        // de push komt pas 12 uur na het einde, dus net iets langer geleden gedaan
         $events = [
-            'demo-checkin' => ['Demo: check-in', now(), now()->addHours(2)],
-            'demo-rating' => ['Demo: rating', now()->subDay()->subHours(3), now()->subDay()->subHour()],
+            'demo-na-event' => ['Demo: na het event', now()->subHours(15), now()->subHours(13)],
         ];
 
         foreach ($events as $eventId => [$title, $start, $end]) {
