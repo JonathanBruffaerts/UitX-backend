@@ -107,7 +107,7 @@ class EventCache extends Model
         return $prices->isEmpty() ? null : (float) $prices->min();
     }
 
-    // Voegt category, friends_going en my_status toe voor de app.
+    // Voegt category, friends_going, my_status en mijn check-in en rating toe voor de app.
     public function withExtras(?User $user): static
     {
         static::addExtras(collect([$this]), $user);
@@ -148,6 +148,8 @@ class EventCache extends Model
             // apart, want bewaard EN going gaf my_status "going" en dan stond het hartje leeg
             $event->setAttribute('is_saved', $mine?->is_saved ?? false);
             $event->setAttribute('is_going', $mine?->is_going ?? false);
+            $event->setAttribute('checked_in', $mine?->checked_in ?? false);
+            $event->setAttribute('rating', $mine?->rating);
         }
     }
 }
