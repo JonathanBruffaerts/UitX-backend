@@ -24,22 +24,22 @@ class ExpoPushService
             'data' => $data,
         ]);
 
+        $message = [
+            'to' => $token,
+            'sound' => 'default',
+            'title' => $title,
+            'body' => $body,
+            'data' => $data,
+        ];
+
+        // categoryId = de knoppen onder de melding, die registreert de app zelf
+        if ($categoryId) {
+            $message['categoryId'] = $categoryId;
+        }
+
         // Geen verbinding met Expo: geen push, maar de rest (bv. een vriendverzoek) moet wel lukken.
         // timeout(10): anders wacht een vriendverzoek tot 30 sec als Expo hangt (te traag = ook ConnectionException)
         try {
-            $message = [
-                'to' => $token,
-                'sound' => 'default',
-                'title' => $title,
-                'body' => $body,
-                'data' => $data,
-            ];
-
-            // categoryId = de knoppen onder de melding, die registreert de app zelf
-            if ($categoryId) {
-                $message['categoryId'] = $categoryId;
-            }
-
             $response = Http::acceptJson()->timeout(10)->post('https://exp.host/--/api/v2/push/send', $message);
         } catch (ConnectionException) {
             return false;
