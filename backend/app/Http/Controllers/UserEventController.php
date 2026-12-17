@@ -69,10 +69,15 @@ class UserEventController extends Controller
     public function rate(Request $request, string $eventId): JsonResponse
     {
         $validated = $request->validate([
-            'rating' => ['required', 'integer', 'min:0', 'max:5'],
+            'rating' => ['required', 'integer', 'min:1', 'max:5'],
         ]);
 
         $entry = $request->user()->userEvents()->firstOrNew(['event_id' => $eventId]);
+
+        // geen rating zonder check-in: checked_in = "ik was er"
+        if (! $entry->checked_in) {
+            return response()->json(['message' => 'Je kan pas een score geven als je er was.'], 422);
+        }
 
         $entry->rating = $validated['rating'];
         $entry->save();

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CronController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\FriendController;
 use App\Http\Controllers\UserEventController;
@@ -20,8 +21,12 @@ Route::middleware('throttle:login')->group(function () {
 // Events (publiek). Met een token geeft de controller ook my_status en friends_going.
 Route::get('/events', [EventController::class, 'index'])->name('events.index');
 // eerst jury dan {eventId}, anders denkt laravel da "jury" een id is (de eerste route die past wint)
-Route::get('/events/jury',[EventController::class, 'jury'])->name('events.jury');
+Route::get('/events/jury', [EventController::class, 'jury'])->name('events.jury');
 Route::get('/events/{eventId}', [EventController::class, 'show'])->name('events.show');
+
+// Voor cron-job.org, zonder token maar met de header X-Cron-Secret (zie CronController)
+Route::post('/cron/run', [CronController::class, 'run'])->name('cron.run');
+Route::post('/cron/test-push', [CronController::class, 'testPush'])->name('cron.test-push');
 
 // Beveiligde routes (Sanctum token vereist)
 Route::middleware('auth:sanctum')->group(function () {

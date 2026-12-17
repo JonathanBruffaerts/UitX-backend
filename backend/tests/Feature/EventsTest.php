@@ -352,6 +352,30 @@ test('check-in keeps the row and sets going', function () {
     $this->assertDatabaseHas('user_events', ['event_id' => $eventId, 'is_going' => true, 'checked_in' => true]);
 });
 
+test('a rating without a check-in gives 422', function () {
+    $this->seed(EventCacheSeeder::class);
+    Sanctum::actingAs(User::factory()->create());
+    $eventId = EventCache::first()->event_id;
+    $this->postJson("/api/events/{$eventId}/going")->assertCreated();
+
+    $this->postJson("/api/events/{$eventId}/rate", ['rating' => 4])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', 'Je kan pas een score geven als je er was.');
+
+    $this->assertDatabaseHas('user_events', ['event_id' => $eventId, 'rating' => null]);
+});
+
+test('a rating of 0 stars gives 422', function () {
+    $this->seed(EventCacheSeeder::class);
+    Sanctum::actingAs(User::factory()->create());
+    $eventId = EventCache::first()->event_id;
+    $this->postJson("/api/events/{$eventId}/check-in")->assertOk();
+
+    $this->postJson("/api/events/{$eventId}/rate", ['rating' => 0])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('rating');
+});
+
 test('an event type outside the 13 categories becomes andere', function () {
     $openDay = publiqEvent('opendeurdag', ['terms' => [['id' => '0.12.0.0.0', 'label' => 'Opendeurdag', 'domain' => 'eventtype']]]);
     Http::fake(['*' => Http::response(publiqPage([$openDay]))]);

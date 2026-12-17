@@ -141,6 +141,22 @@ test('saved and going gives is_saved and is_going next to my_status', function (
     $this->getJson('/api/events')->assertJsonPath('data.0.is_saved', true);
 });
 
+test('the detail gives my check-in and rating', function () {
+    $me = User::factory()->create();
+    $eventId = EventCache::orderBy('start_date')->first()->event_id;
+    Sanctum::actingAs($me);
+
+    $this->getJson("/api/events/{$eventId}")->assertOk()
+        ->assertJsonPath('checked_in', false)
+        ->assertJsonPath('rating', null);
+
+    $me->userEvents()->create(['event_id' => $eventId, 'is_going' => true, 'checked_in' => true, 'rating' => 4]);
+
+    $this->getJson("/api/events/{$eventId}")->assertOk()
+        ->assertJsonPath('checked_in', true)
+        ->assertJsonPath('rating', 4);
+});
+
 test('without a token is_saved and is_going are false', function () {
     $this->getJson('/api/events')->assertJsonPath('data.0.is_saved', false)->assertJsonPath('data.0.is_going', false);
 });
