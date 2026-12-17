@@ -9,6 +9,7 @@ use Illuminate\Database\Seeder;
 // Voor de demo van de pushmeldingen. NIET in DatabaseSeeder, apart:
 // php artisan db:seed --class=PushDemoSeeder en dan php artisan events:send-notifications
 // => de push na het event (gisteren gedaan). Opnieuw draaien zet de demo terug klaar.
+// sneller, zonder seeden: php artisan events:test-push jouw@mail.be
 class PushDemoSeeder extends Seeder
 {
     public function run(): void

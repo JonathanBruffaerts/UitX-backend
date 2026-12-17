@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -128,4 +129,35 @@ test('the push token is not fully in the log', function () {
     $this->artisan('events:send-notifications')->assertSuccessful();
 
     Log::shouldHaveReceived('info')->withArgs(fn ($message, $context) => $context['to'] === 'ExponentPushToken[abcd*************');
+});
+
+test('test-push sends the push after the event for my last going event', function () {
+    $old = goingWithToken(eventFromTo('oud', now()->addDays(2), now()->addDays(2)->addHours(2)));
+    $this->travel(1)->minutes();
+    $old->user->userEvents()->create(['event_id' => eventFromTo('nieuw', now()->addWeek(), now()->addWeek()->addHours(2))->event_id, 'is_going' => true]);
+
+    $this->artisan('events:test-push', ['email' => $old->user->email])
+        ->expectsOutputToContain('Push gestuurd')
+        ->assertSuccessful();
+
+    Http::assertSent(fn ($request) => $request['data'] === ['type' => 'na_event', 'event_id' => 'nieuw'] && $request['categoryId'] === 'na_event');
+    expect($old->user->userEvents()->whereNotNull('review_notified_at')->count())->toBe(0);
+});
+
+test('test-push takes the first event when I go nowhere', function () {
+    eventFromTo('later', now()->addWeek(), now()->addWeek()->addHours(2));
+    eventFromTo('eerst', now()->addDay(), now()->addDay()->addHours(2));
+    $user = User::factory()->create(['expo_push_token' => 'ExponentPushToken[abcdefghijklmnop]']);
+
+    $this->artisan('events:test-push', ['email' => $user->email])->assertSuccessful();
+
+    Http::assertSent(fn ($request) => $request['data']['event_id'] === 'eerst');
+});
+
+test('test-push fails for an unknown email or without a push token', function () {
+    $user = User::factory()->create();
+
+    $this->artisan('events:test-push', ['email' => 'niemand@test.be'])->expectsOutputToContain('Geen gebruiker')->assertFailed();
+    $this->artisan('events:test-push', ['email' => $user->email])->expectsOutputToContain('geen push-token')->assertFailed();
+    Http::assertNothingSent();
 });
