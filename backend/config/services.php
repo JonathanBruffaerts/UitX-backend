@@ -40,4 +40,8 @@ return [
         'base_url' => env('UITDATABANK_BASE_URL', 'https://search.uitdatabank.be'),
     ],
 
+    'cron' => [
+        'secret' => env('CRON_SECRET'),
+    ],
+
 ];

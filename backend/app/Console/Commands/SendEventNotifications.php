@@ -6,7 +6,8 @@ use App\Models\UserEvent;
 use App\Services\ExpoPushService;
 use Illuminate\Console\Command;
 
-// Draait elke 15 min via de planner (routes/console.php), maar enkel als `php artisan schedule:work` loopt.
+// Draait elke 15 min via de planner (routes/console.php), maar enkel als `php artisan schedule:work` loopt
+// of als cron-job.org POST /api/cron/run oproept (op render).
 // 1 keer met de hand: php artisan events:send-notifications
 class SendEventNotifications extends Command
 {
